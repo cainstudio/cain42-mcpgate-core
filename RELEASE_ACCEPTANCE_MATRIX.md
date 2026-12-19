@@ -2,9 +2,13 @@
 
 Review date: 2026-12-19  
 RC1 source: `4dd12afc8637643c3c102c5830c62c17a2787e4a` (`v0.1.0-rc1`)
-Current candidate source: `4c67b3508060c34877c9cddd68a1d263ac4b37ae` (proposed `v0.1.0-rc2`)
+Current main source: `810f1bfe1966bd1199f985aa80210a163393d97b` (production source candidate `v0.1.0`)
 
 Statuses are limited to `PASS`, `FAIL`, `BLOCKED`, `NOT TESTED`, and `NOT APPLICABLE`.
+Evidence is identified by its source: local commands and artifacts are local-only;
+hosted GitHub Actions runs are identified by run/job IDs; PyPI publication requires
+public package metadata and file verification; production approval remains a separate
+human decision and is never inferred from a passing test.
 
 | ID | Category | Requirement | Exact command/workflow | Expected | Actual | Evidence | Status | Limitation |
 |---|---|---|---|---|---|---|---|---|
@@ -66,3 +70,18 @@ The hosted Action blocker is closed by external consumer run `50483154702`. No c
 technical failure remains in the tested scope. Production publication still requires
 human legal/release approval, and the missing-path Action case should be added before a
 future hardening release.
+
+## PyPI publishing infrastructure
+
+| ID | Requirement | Exact command or workflow | Expected result | Evidence | Status | Known limitation |
+|---|---|---|---|---|---|---|
+| H-01 | Distribution identity | Inspect `pyproject.toml` | `cain42-mcpgate-core` / `0.1.0` | `pyproject.toml` | PASS | — |
+| H-02 | PyPI registration state | `GET https://pypi.org/pypi/cain42-mcpgate-core/json` | Determine whether project exists | HTTP 404; project absent | PASS | New-project pending publisher flow required |
+| H-03 | Trusted publisher configuration | Owner registers pending publisher | PyPI accepts owner/repository/workflow/environment identity | `PYPI_TRUSTED_PUBLISHING.md`; owner-confirmed existing `pypi` environment | BLOCKED | Requires authenticated PyPI owner action |
+| H-04 | OIDC workflow | Final-tag run of `.github/workflows/release.yml` | PyPI accepts short-lived OIDC identity | No hosted run yet | BLOCKED | Cannot verify from local environment |
+| H-05 | No permanent token | Inspect workflow and environment | No API-token secret required | `release.yml` | PASS | Owner must not add a token |
+| H-06 | Build and metadata checks | `build`, `twine check`, installed CLI smoke test | Valid wheel/sdist and CLI | `release.yml` | NOT TESTED | Workflow implements the checks; hosted execution is pending |
+
+PyPI authentication is not release approval. A production tag and PyPI publication
+still require explicit human approval after the pending publisher and `pypi` environment
+are configured.
