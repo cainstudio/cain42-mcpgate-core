@@ -1,0 +1,52 @@
+{
+  "failed_run": {
+    "id": 50491265755,
+    "url": "https://github.com/cainstudio/cain42-mcpgate-core/actions/runs/50491265755",
+    "source_sha": "0ac76db8339d3e2eb0681db23f3120b1afd83bf9",
+    "tag": "v0.1.0",
+    "tag_commit": "810f1bfe1966bd1199f985aa80210a163393d97b",
+    "build_job_id": 155794212595,
+    "publish_job_id": 155794311922,
+    "failure": "ModuleNotFoundError: No module named 'pluggy'",
+    "root_cause": "pip --no-deps was applied to pytest, build, and twine",
+    "pypi_upload": false,
+    "oidc_authentication": false
+  },
+  "repair": {
+    "commit": "ca1d4ee4cd713e46641dae97b9fcb9b41af792b0",
+    "commands": [
+      "python -m pip install --no-deps .",
+      "python -m pip install pytest build twine",
+      "python -c \"import build, pluggy, pytest, twine\""
+    ],
+    "regression_test": "test_release_tools_install_dependencies_separately"
+  },
+  "validation": {
+    "main_tests": "24 passed",
+    "immutable_tag_tests": "19 passed",
+    "tool_imports": "PASS",
+    "build": "PASS",
+    "twine_check": "PASS",
+    "clean_cli": "PASS",
+    "allow": "PASS",
+    "deny": "PASS",
+    "default_deny": "PASS",
+    "malformed_request": "PASS",
+    "jsonl_receipts": "PASS",
+    "artifact_upload_name": "python-distributions",
+    "artifact_download_name": "python-distributions",
+    "production_dispatch_after_repair": "NOT RUN"
+  },
+  "artifacts": {
+    "cain42_mcpgate_core-0.1.0-py3-none-any.whl": "734f3d92d548042de309aac0816c6690594ddd8b477003473ea8e4f8703dba57",
+    "cain42_mcpgate_core-0.1.0.tar.gz": "61340aa33d4c85c0d4b650f00f27c4402253f25784af53906c639e3a36bcc152"
+  },
+  "publishing": {
+    "trusted_publisher_registration": "UNKNOWN",
+    "oidc": "NOT ATTEMPTED",
+    "pypi_release": "NOT PUBLISHED",
+    "next_action": "Administrator dispatches release.yml from main with exact input v0.1.0."
+  },
+  "verdict": "RELEASE_TEST_DEPENDENCIES_REPAIRED_READY_FOR_ADMIN_DISPATCH"
+}
+
