@@ -28,12 +28,14 @@ populate `Principal` only after validating credentials in a trusted
 authentication layer. JWT, OAuth/OIDC, JWKS, SSO, and workload-identity
 validation are not implemented by this release.
 
-`ApprovalStore` provides a bounded in-process approval primitive. It binds the
-exact tool arguments and tenant to an approval, rejects self-approval, requires
-an independent role-bearing approver, signs the approval with an HMAC key, and
-consumes it once. It is not a durable multi-node approval queue and should not
-be presented as production persistence until backed by a shared transactional
-store.
+`ApprovalStore` provides a bounded in-process approval primitive. The
+`SQLiteApprovalStore` variant persists the same records across process
+restarts and consumes them transactionally for single-node deployments. Both
+variants bind the exact tool arguments and tenant, reject self-approval,
+require an independent role-bearing approver, sign the approval with an HMAC
+key, and consume it once. SQLite is not a durable multi-node approval queue;
+revocation, multi-approver workflows, and shared production database support
+remain future work.
 
 Neither primitive bypasses the existing policy evaluator. A successful
 authorization or approval must still be enforced by the trusted execution
