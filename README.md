@@ -9,8 +9,10 @@ Control what your agent can execute. Inspect every decision. Keep an evidence tr
 The current development implementation adds trusted RBAC/ABAC primitives,
 tenant-bound approvals with exact-argument binding and single-use replay
 protection, an offline receipt verifier, fail-closed JSON-RPC validation,
-Conda packaging, and gated Anaconda.org/Cloudsmith publication workflows.
-Local validation currently covers 34 tests and a policy-evaluation benchmark;
+Conda packaging, gated Anaconda.org/Cloudsmith publication workflows, and an
+initial stdio execution gateway that blocks denied calls before an explicitly
+configured upstream process. Local validation currently covers 35 tests and a
+policy-evaluation benchmark;
 see [`evidence/v0.2.0-rc1/`](evidence/v0.2.0-rc1/) for reproducible evidence.
 
 These primitives are not equivalent to a fully integrated production execution
@@ -107,6 +109,23 @@ cat examples/messages.jsonl | mcpgate proxy \
 ```
 
 This is a minimal newline-delimited JSON-RPC filter for `tools/call` messages, not a complete MCP server or transport implementation. Only calls routed through this proxy are evaluated.
+
+## Stdio gateway (evolution branch)
+
+The evolution branch can mediate a real newline-delimited JSON-RPC upstream
+process without invoking a shell:
+
+```bash
+mcpgate gateway \
+  --policy policies/examples/default-deny.json \
+  --receipts decisions.jsonl \
+  -- python3 ./your-upstream-server.py
+```
+
+Non-tool messages are forwarded, allowed `tools/call` requests are forwarded
+to the child process, and denied or approval-required calls are rejected before
+execution. This is an initial stdio boundary, not full MCP transport support;
+see [`docs/protocol-compatibility.md`](docs/protocol-compatibility.md).
 
 ## Integrations
 

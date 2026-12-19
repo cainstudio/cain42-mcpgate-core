@@ -9,6 +9,7 @@ from typing import Any
 from . import __version__
 from .engine import evaluate, make_receipt
 from .demo import run_demo
+from .gateway import StdioGateway
 from .policy import Policy
 
 EXIT = {"allow": 0, "deny": 2, "require_approval": 3}
@@ -134,6 +135,20 @@ def cmd_validate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_gateway(args: argparse.Namespace) -> int:
+    upstream = list(args.upstream)
+    if upstream and upstream[0] == "--":
+        upstream = upstream[1:]
+    if not upstream:
+        print("an upstream command is required after --", file=sys.stderr)
+        return 1
+    return StdioGateway(
+        Policy.load(args.policy),
+        upstream,
+        receipts_path=args.receipts,
+    ).run()
+
+
 def cmd_demo(args: argparse.Namespace) -> int:
     receipts = run_demo(args.policy, receipts_path=args.receipts, stream=sys.stdout)
     return 0 if all(item["decision"]["decision"] in {"allow", "deny"} for item in receipts) else 1
@@ -159,6 +174,13 @@ def build_parser() -> argparse.ArgumentParser:
     px.add_argument("--policy", required=True, help="Path to policy file (.json or .yaml)")
     px.add_argument("--receipts", help="Append JSONL decision receipts to this file")
     px.set_defaults(func=cmd_proxy)
+
+    gw = sub.add_parser("gateway", help="Mediate JSON-RPC stdio traffic to an upstream MCP server")
+    gw.add_argument("--policy", required=True, help="Path to policy file (.json or .yaml)")
+    gw.add_argument("--receipts", help="Append decision receipts to this file")
+    gw.add_argument("upstream", nargs=argparse.REMAINDER,
+                     help="Upstream command, preceded by -- (for example: -- python server.py)")
+    gw.set_defaults(func=cmd_gateway)
 
     v = sub.add_parser("validate", help="Validate and summarize a policy")
     v.add_argument("--policy", required=True, help="Path to policy file (.json or .yaml)")
