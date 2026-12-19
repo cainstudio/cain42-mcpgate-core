@@ -65,3 +65,25 @@ def test_sqlite_approval_store_recovers_after_restart(tmp_path):
     consumed = second.consume(approval.approval_id, requester, "deploy", {"env": "prod"})
     assert consumed.consumed is True
     second.close()
+
+
+def test_approval_binds_policy_context_and_supports_revocation():
+    requester = Principal("agent", tenant="acme")
+    approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
+    store = ApprovalStore(b"test-key")
+    approval = store.create(
+        requester, "deploy", {"env": "prod"}, required_role="approver",
+        policy_context={"policy": "v2"},
+    )
+    store.approve(approval.approval_id, approver)
+    with pytest.raises(PermissionError):
+        store.consume(
+            approval.approval_id, requester, "deploy", {"env": "prod"},
+            policy_context={"policy": "v3"},
+        )
+    store.revoke(approval.approval_id)
+    with pytest.raises(PermissionError):
+        store.consume(
+            approval.approval_id, requester, "deploy", {"env": "prod"},
+            policy_context={"policy": "v2"},
+        )

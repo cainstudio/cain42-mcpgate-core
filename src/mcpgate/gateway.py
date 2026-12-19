@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 from typing import Any, TextIO
 
-from .engine import evaluate, make_receipt
+from .enforcement import enforce_tool_call
 from .policy import Policy
 
 
@@ -71,21 +71,6 @@ class StdioGateway:
                 continue
             self._emit(message)
 
-    def _tool_call(self, message: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
-        params = message.get("params")
-        if not isinstance(params, dict):
-            self._emit(jsonrpc_error(message.get("id"), -32602, "Invalid params: expected an object"))
-            return None
-        tool = params.get("name") or params.get("tool")
-        arguments = params.get("arguments") if "arguments" in params else params.get("args", {})
-        if not isinstance(tool, str) or not tool:
-            self._emit(jsonrpc_error(message.get("id"), -32602, "Invalid params: tool name is required"))
-            return None
-        if not isinstance(arguments, dict):
-            self._emit(jsonrpc_error(message.get("id"), -32602, "Invalid params: arguments must be an object"))
-            return None
-        return tool, arguments
-
     def run(self) -> int:
         process = subprocess.Popen(
             self.upstream,
@@ -114,26 +99,18 @@ class StdioGateway:
 
                 method = message.get("method")
                 if method == "tools/call":
-                    parsed = self._tool_call(message)
-                    if parsed is None:
-                        continue
-                    tool, arguments = parsed
                     metadata = message.get("meta")
                     actor = metadata.get("actor") if isinstance(metadata, dict) else None
-                    decision = evaluate(
-                        self.policy,
-                        tool,
-                        arguments,
-                        actor=actor if isinstance(actor, str) else None,
-                        context={"method": method},
-                    )
-                    receipt = make_receipt(
-                        decision,
-                        tool,
-                        arguments,
-                        actor=actor if isinstance(actor, str) else None,
-                        context={"method": method},
-                    )
+                    try:
+                        decision, receipt = enforce_tool_call(
+                            self.policy,
+                            message,
+                            actor=actor if isinstance(actor, str) else None,
+                            context={"method": method},
+                        )
+                    except ValueError as exc:
+                        self._emit(jsonrpc_error(message.get("id"), -32602, str(exc)))
+                        continue
                     self._record(receipt)
                     if decision.decision != "allow":
                         if "id" in message:

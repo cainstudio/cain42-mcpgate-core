@@ -9,17 +9,24 @@ is **not** yet a complete MCP client, server, or transport implementation.
 | JSON-RPC 2.0 request validation | Implemented and tested | `src/mcpgate/cli.py`, `tests/test_cli.py` |
 | `tools/call` policy filtering | Implemented and tested | `src/mcpgate/cli.py`, `tests/test_cli.py` |
 | stdio process launching and downstream routing | Implemented for newline JSON-RPC mediation | `src/mcpgate/gateway.py`, `tests/test_gateway.py` |
-| Streamable HTTP | Not implemented | No HTTP server/client |
-| MCP initialization/version negotiation | Pass-through only; not negotiated by the gateway | No MCP SDK dependency |
-| Tool discovery and schema validation | Not implemented | Only call-message filtering |
+| Streamable HTTP | Implemented for bounded POST/GET/DELETE sessions | `src/mcpgate/http_gateway.py`, `tests/test_http_gateway.py` |
+| MCP initialization/version negotiation | Implemented for `2025-03-26` and `2025-06-18`; upstream response is relayed | `StreamableHTTPGateway._new_session` |
+| Tool discovery and schema validation | Tool discovery is relayed; JSON-RPC shape is validated but tool schemas are not | `tests/test_http_gateway.py` |
 | Resources and prompts | Not implemented | No handlers |
 | Progress, cancellation, elicitation | Not implemented | No session transport |
-| OAuth/OIDC MCP authorization | Not implemented | Identity primitives are local only |
+| OAuth/OIDC MCP authorization | Not implemented; local bearer adapter only | `src/mcpgate/identity.py` |
 
 The implementation was compared against the official MCP specification
 (`2026-07-28`) and the official Python SDK's documented stdio and Streamable
 HTTP transports. The stdio gateway launches an explicitly configured child
 process without a shell, blocks denied `tools/call` requests before they reach
-that process, and relays valid upstream JSON-RPC responses. It does not yet
-implement MCP session negotiation, discovery, cancellation, or Streamable HTTP,
-so full MCP compatibility is not claimed.
+that process, and relays valid upstream JSON-RPC responses. HTTP and stdio
+share the `enforce_tool_call` path. HTTP sessions require an authenticated
+principal and a valid session identifier after initialization.
+
+The HTTP implementation is a bounded open-core slice. It supports JSON
+responses, SSE-formatted responses when requested, a short-lived GET event
+stream, notifications, session deletion, request-size limits, upstream
+timeouts, and fail-closed upstream errors. It does not yet claim complete MCP
+conformance for cancellation, long-lived event delivery, or every transport
+negotiation detail.

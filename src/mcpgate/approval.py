@@ -17,9 +17,20 @@ def _canonical(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def request_digest(tool: str, args: dict[str, Any], *, tenant: str, requester: str) -> str:
+def request_digest(
+    tool: str,
+    args: dict[str, Any],
+    *,
+    tenant: str,
+    requester: str,
+    policy_context: dict[str, Any] | None = None,
+) -> str:
     return hashlib.sha256(_canonical({
-        "tool": tool, "args": args, "tenant": tenant, "requester": requester,
+        "tool": tool,
+        "args": args,
+        "tenant": tenant,
+        "requester": requester,
+        "policy_context": policy_context or {},
     })).hexdigest()
 
 
@@ -34,6 +45,7 @@ class Approval:
     approver: str | None = None
     signature: str | None = None
     consumed: bool = False
+    revoked: bool = False
 
 
 class ApprovalStore:
@@ -56,6 +68,7 @@ class ApprovalStore:
         args: dict[str, Any],
         *,
         required_role: str,
+        policy_context: dict[str, Any] | None = None,
         ttl: timedelta = timedelta(minutes=10),
     ) -> Approval:
         if requester.is_expired():
@@ -64,7 +77,10 @@ class ApprovalStore:
             raise ValueError("approval TTL must be positive")
         approval = Approval(
             approval_id=secrets.token_urlsafe(18),
-            digest=request_digest(tool, args, tenant=requester.tenant, requester=requester.subject),
+            digest=request_digest(
+                tool, args, tenant=requester.tenant, requester=requester.subject,
+                policy_context=policy_context,
+            ),
             tenant=requester.tenant,
             requester=requester.subject,
             required_role=required_role,
@@ -82,6 +98,8 @@ class ApprovalStore:
             raise PermissionError("requester cannot approve its own action")
         if approval.required_role not in approver.roles:
             raise PermissionError("approver lacks required role")
+        if approval.revoked:
+            raise PermissionError("approval has been revoked")
         signature = self._sign(approval.approval_id, approval.digest, approver.subject)
         updated = Approval(**{**approval.__dict__, "approver": approver.subject, "signature": signature})
         self._items[approval_id] = updated
@@ -93,12 +111,17 @@ class ApprovalStore:
         principal: Principal,
         tool: str,
         args: dict[str, Any],
+        *,
+        policy_context: dict[str, Any] | None = None,
     ) -> Approval:
         approval = self._get(approval_id)
         self._check_live(approval)
-        if approval.consumed or not approval.approver or not approval.signature:
+        if approval.revoked or approval.consumed or not approval.approver or not approval.signature:
             raise PermissionError("approval is missing, already consumed, or not approved")
-        digest = request_digest(tool, args, tenant=principal.tenant, requester=principal.subject)
+        digest = request_digest(
+            tool, args, tenant=principal.tenant, requester=principal.subject,
+            policy_context=policy_context,
+        )
         if principal.tenant != approval.tenant or digest != approval.digest:
             raise PermissionError("approval does not match this request")
         if not hmac.compare_digest(
@@ -106,6 +129,14 @@ class ApprovalStore:
         ):
             raise PermissionError("approval signature is invalid")
         updated = Approval(**{**approval.__dict__, "consumed": True})
+        self._items[approval_id] = updated
+        return updated
+
+    def revoke(self, approval_id: str) -> Approval:
+        approval = self._get(approval_id)
+        if approval.consumed:
+            raise PermissionError("consumed approval cannot be revoked")
+        updated = Approval(**{**approval.__dict__, "revoked": True})
         self._items[approval_id] = updated
         return updated
 
@@ -149,11 +180,16 @@ class SQLiteApprovalStore(ApprovalStore):
                 expires_at TEXT NOT NULL,
                 approver TEXT,
                 signature TEXT,
-                consumed INTEGER NOT NULL DEFAULT 0
+                consumed INTEGER NOT NULL DEFAULT 0,
+                revoked INTEGER NOT NULL DEFAULT 0
             )
             """
         )
         self._db.commit()
+        columns = {row["name"] for row in self._db.execute("PRAGMA table_info(approvals)")}
+        if "revoked" not in columns:
+            self._db.execute("ALTER TABLE approvals ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0")
+            self._db.commit()
 
     def close(self) -> None:
         with self._lock:
@@ -171,6 +207,7 @@ class SQLiteApprovalStore(ApprovalStore):
             approver=row["approver"],
             signature=row["signature"],
             consumed=bool(row["consumed"]),
+            revoked=bool(row["revoked"]),
         )
 
     def _get(self, approval_id: str) -> Approval:
@@ -188,6 +225,7 @@ class SQLiteApprovalStore(ApprovalStore):
         args: dict[str, Any],
         *,
         required_role: str,
+        policy_context: dict[str, Any] | None = None,
         ttl: timedelta = timedelta(minutes=10),
     ) -> Approval:
         if requester.is_expired():
@@ -196,7 +234,10 @@ class SQLiteApprovalStore(ApprovalStore):
             raise ValueError("approval TTL must be positive")
         approval = Approval(
             approval_id=secrets.token_urlsafe(18),
-            digest=request_digest(tool, args, tenant=requester.tenant, requester=requester.subject),
+            digest=request_digest(
+                tool, args, tenant=requester.tenant, requester=requester.subject,
+                policy_context=policy_context,
+            ),
             tenant=requester.tenant,
             requester=requester.subject,
             required_role=required_role,
@@ -233,6 +274,8 @@ class SQLiteApprovalStore(ApprovalStore):
                     raise PermissionError("requester cannot approve its own action")
                 if approval.required_role not in approver.roles:
                     raise PermissionError("approver lacks required role")
+                if approval.revoked:
+                    raise PermissionError("approval has been revoked")
                 if approval.approver:
                     raise PermissionError("approval has already been approved")
                 signature = self._sign(approval.approval_id, approval.digest, approver.subject)
@@ -252,15 +295,20 @@ class SQLiteApprovalStore(ApprovalStore):
         principal: Principal,
         tool: str,
         args: dict[str, Any],
+        *,
+        policy_context: dict[str, Any] | None = None,
     ) -> Approval:
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
                 approval = self._get(approval_id)
                 self._check_live(approval)
-                if approval.consumed or not approval.approver or not approval.signature:
+                if approval.revoked or approval.consumed or not approval.approver or not approval.signature:
                     raise PermissionError("approval is missing, already consumed, or not approved")
-                digest = request_digest(tool, args, tenant=principal.tenant, requester=principal.subject)
+                digest = request_digest(
+                    tool, args, tenant=principal.tenant, requester=principal.subject,
+                    policy_context=policy_context,
+                )
                 if principal.tenant != approval.tenant or digest != approval.digest:
                     raise PermissionError("approval does not match this request")
                 if not hmac.compare_digest(
@@ -273,6 +321,23 @@ class SQLiteApprovalStore(ApprovalStore):
                 )
                 if updated.rowcount != 1:
                     raise PermissionError("approval is missing, already consumed, or not approved")
+                self._db.commit()
+                return self._get(approval_id)
+            except Exception:
+                self._db.rollback()
+                raise
+
+    def revoke(self, approval_id: str) -> Approval:
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                approval = self._get(approval_id)
+                if approval.consumed:
+                    raise PermissionError("consumed approval cannot be revoked")
+                self._db.execute(
+                    "UPDATE approvals SET revoked = 1 WHERE approval_id = ? AND consumed = 0",
+                    (approval_id,),
+                )
                 self._db.commit()
                 return self._get(approval_id)
             except Exception:

@@ -34,10 +34,12 @@ restarts and consumes them transactionally for single-node deployments. Both
 variants bind the exact tool arguments and tenant, reject self-approval,
 require an independent role-bearing approver, sign the approval with an HMAC
 key, and consume it once. SQLite is not a durable multi-node approval queue;
-revocation, multi-approver workflows, and shared production database support
-remain future work.
+multi-approver workflows, and shared production database support remain future
+work. Approvals can be revoked before consumption, and the digest can include
+policy context so a changed policy invalidates the original approval.
 
 Neither primitive bypasses the existing policy evaluator. A successful
 authorization or approval must still be enforced by the trusted execution
-boundary before a tool is run. The current `proxy` command does not execute
-tools or provide a durable approval service.
+boundary before a tool is run. The stdio and Streamable HTTP gateways use a
+shared tool-call enforcement path; the HTTP bearer adapter is only a local
+authentication foundation and is not OAuth/OIDC.

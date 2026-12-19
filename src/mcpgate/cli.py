@@ -10,6 +10,9 @@ from . import __version__
 from .engine import evaluate, make_receipt
 from .demo import run_demo
 from .gateway import StdioGateway
+from .http_gateway import StreamableHTTPGateway
+from .identity import StaticBearerAuthenticator
+from .access import Principal
 from .policy import Policy
 
 EXIT = {"allow": 0, "deny": 2, "require_approval": 3}
@@ -149,6 +152,32 @@ def cmd_gateway(args: argparse.Namespace) -> int:
     ).run()
 
 
+def cmd_http(args: argparse.Namespace) -> int:
+    upstream = list(args.upstream)
+    if upstream and upstream[0] == "--":
+        upstream = upstream[1:]
+    if not upstream:
+        print("an upstream command is required after --", file=sys.stderr)
+        return 1
+    if not args.bearer_token:
+        print("--bearer-token is required; HTTP ingress fails closed by default", file=sys.stderr)
+        return 1
+    gateway = StreamableHTTPGateway(
+        Policy.load(args.policy),
+        upstream,
+        host=args.host,
+        port=args.port,
+        authenticator=StaticBearerAuthenticator(
+            args.bearer_token,
+            Principal(args.subject, tenant=args.tenant, roles=frozenset(args.role)),
+        ),
+        receipts_path=args.receipts,
+    )
+    print(f"listening on http://{args.host}:{gateway.server_address[1]}/mcp", flush=True)
+    gateway.serve_forever()
+    return 0
+
+
 def cmd_demo(args: argparse.Namespace) -> int:
     receipts = run_demo(args.policy, receipts_path=args.receipts, stream=sys.stdout)
     return 0 if all(item["decision"]["decision"] in {"allow", "deny"} for item in receipts) else 1
@@ -181,6 +210,19 @@ def build_parser() -> argparse.ArgumentParser:
     gw.add_argument("upstream", nargs=argparse.REMAINDER,
                      help="Upstream command, preceded by -- (for example: -- python server.py)")
     gw.set_defaults(func=cmd_gateway)
+
+    http = sub.add_parser("http", help="Serve a Streamable HTTP MCP gateway")
+    http.add_argument("--policy", required=True, help="Path to policy file (.json or .yaml)")
+    http.add_argument("--host", default="127.0.0.1")
+    http.add_argument("--port", type=int, default=8000)
+    http.add_argument("--bearer-token", help="Development bearer token; use an external OIDC adapter in production")
+    http.add_argument("--subject", default="local-user")
+    http.add_argument("--tenant", default="default")
+    http.add_argument("--role", action="append", default=[])
+    http.add_argument("--receipts", help="Append decision receipts to this file")
+    http.add_argument("upstream", nargs=argparse.REMAINDER,
+                      help="Upstream command, preceded by --")
+    http.set_defaults(func=cmd_http)
 
     v = sub.add_parser("validate", help="Validate and summarize a policy")
     v.add_argument("--policy", required=True, help="Path to policy file (.json or .yaml)")

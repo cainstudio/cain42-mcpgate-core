@@ -11,8 +11,9 @@ tenant-bound approvals with exact-argument binding and single-use replay
 protection, an offline receipt verifier, fail-closed JSON-RPC validation,
 Conda packaging, gated Anaconda.org/Cloudsmith publication workflows, and an
 initial stdio execution gateway that blocks denied calls before an explicitly
-configured upstream process. Local validation currently covers 35 tests and a
-policy-evaluation benchmark;
+configured upstream process. The evolution branch also includes a bounded
+Streamable HTTP gateway with authenticated session ingress. Local validation
+currently covers 38 tests and a policy-evaluation benchmark;
 see [`evidence/v0.2.0-rc1/`](evidence/v0.2.0-rc1/) for reproducible evidence.
 
 These primitives are not equivalent to a fully integrated production execution
@@ -126,6 +127,24 @@ Non-tool messages are forwarded, allowed `tools/call` requests are forwarded
 to the child process, and denied or approval-required calls are rejected before
 execution. This is an initial stdio boundary, not full MCP transport support;
 see [`docs/protocol-compatibility.md`](docs/protocol-compatibility.md).
+
+## Streamable HTTP gateway (evolution branch)
+
+Run the HTTP gateway with a development bearer token:
+
+```bash
+mcpgate http \
+  --policy policies/examples/default-deny.json \
+  --bearer-token change-me \
+  --subject local-user \
+  --tenant default \
+  --port 8000 \
+  -- python3 ./your-upstream-server.py
+```
+
+Clients use `POST /mcp` to initialize and receive an `Mcp-Session-Id`; later
+requests must present that session ID and the bearer credential. This local
+token adapter is not OAuth/OIDC and is not a production identity provider.
 
 ## Integrations
 
