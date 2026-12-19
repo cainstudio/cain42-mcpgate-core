@@ -6,7 +6,6 @@ import pathlib
 import sys
 import threading
 
-import anyio
 import pytest
 
 from mcpgate.access import Principal
@@ -19,6 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "official_sdk_server.py"
 
 mcp = pytest.importorskip("mcp")
+import anyio
 import httpx2
 from mcp import Client, StdioServerParameters
 from mcp.client.streamable_http import streamable_http_client

@@ -2,7 +2,7 @@
 
 ## Result
 
-`EVOLUTION_SLICE_4_PARTIALLY_VERIFIED`
+`EVOLUTION_SLICE_4_VERIFIED`
 
 Approval-required execution is now enforced at the shared `enforce_tool_call`
 boundary used by the stdio and Streamable HTTP gateways.
@@ -65,7 +65,7 @@ the equivalent pip wheel build was used.
 - `src/mcpgate/http_gateway.py`
   - HTTP enforcement, approval administration methods, and completion receipts.
 
-Implementation commit: `2ade4e0`.
+Implementation commits: `2ade4e0`, `5193753`, and `813025b`.
 
 ## Limitations
 

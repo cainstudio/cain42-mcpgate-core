@@ -9,16 +9,16 @@
   "current_state": {
     "branch": "evolution/mcp-gateway",
     "implementation_status": "Evolution Slice 4 approval enforcement verified; no stable release claim",
-    "slice_4_implementation_commit": "2ade4e0"
+    "slice_4_implementation_commit": "813025b"
   },
   "verification": [
     {
       "command": "PYTHONPATH=src pytest -q",
-      "outcome": "38 passed, 1 skipped when optional MCP SDK is absent"
+      "outcome": "41 passed, 1 skipped in core-only environment; SDK test is skipped because mcp is optional"
     },
     {
       "command": "PYTHONPATH=src .venv-sdk/bin/pytest -q",
-      "outcome": "41 passed with mcp==2.4.0 installed"
+      "outcome": "45 passed with mcp==2.4.0"
     },
     {
       "command": "python3 -m json.tool evidence/capability-inventory.json",
@@ -27,6 +27,14 @@
     {
       "command": "python3 -m json.tool evidence/protocol-conformance-matrix.json",
       "outcome": "valid JSON"
+    },
+    {
+      "command": ".venv-sdk/bin/python -m build --sdist --wheel --outdir /tmp/mcpgate-slice5-dist",
+      "outcome": "wheel and source distribution built successfully"
+    },
+    {
+      "command": ".venv-sdk/bin/python -m twine check /tmp/mcpgate-slice5-dist/*",
+      "outcome": "PASSED for wheel and source distribution"
     }
   ],
   "statuses": [

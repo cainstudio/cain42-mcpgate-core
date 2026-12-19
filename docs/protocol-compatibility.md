@@ -16,6 +16,7 @@ is **not** yet a complete MCP client, server, or transport implementation.
 | Progress, cancellation, elicitation | Not implemented | No session transport |
 | OAuth/OIDC MCP authorization | Not implemented; local bearer adapter only | `src/mcpgate/identity.py` |
 | Official MCP Python SDK interoperability | Tested with `mcp==2.4.0` over HTTP and stdio | `tests/test_sdk_interop.py`, `evidence/protocol-conformance-matrix.json` |
+| Approval-required tool execution | Implemented for shared HTTP/stdio enforcement; pending calls do not reach upstream | `src/mcpgate/enforcement.py`, `tests/test_approval_gateway.py` |
 
 The implementation was compared against the official MCP specification
 (`2026-07-28`) and the official Python SDK's documented stdio and Streamable
@@ -24,6 +25,13 @@ process without a shell, blocks denied `tools/call` requests before they reach
 that process, and relays valid upstream JSON-RPC responses. HTTP and stdio
 share the `enforce_tool_call` path. HTTP sessions require an authenticated
 principal and a valid session identifier after initialization.
+
+Approval-required calls follow `PENDING -> APPROVED -> EXECUTING -> EXECUTED`.
+`DENIED`, `EXPIRED`, `REVOKED`, and `FAILED` are terminal outcomes. The
+approval is bound to the authenticated requester, tenant, tool, canonical
+arguments, policy context, and execution nonce. Approval operations are
+currently exposed through trusted application-side integration; no public
+approver interface is provided.
 
 The HTTP implementation is a bounded open-core slice. It supports JSON
 responses, SSE-formatted responses when requested, a short-lived GET event

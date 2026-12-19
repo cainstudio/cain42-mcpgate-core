@@ -3,6 +3,9 @@
 GitHub Releases are the currently verified public distribution channel. The
 `v0.1.0` wheel and source distribution are available at
 <https://github.com/cainstudio/cain42-mcpgate-core/releases/tag/v0.1.0>.
+The published `v0.2.0-rc1` prerelease contains the prior evolution snapshot;
+the current `evolution/mcp-gateway` branch has not been published as a new
+release.
 
 ## Anaconda.org
 
@@ -47,3 +50,12 @@ python -m pip install --index-url https://dl.cloudsmith.io/public/<workspace>/<r
 
 The repository is not a verified Cloudsmith source until both the wheel and
 source distribution are publicly reachable and this clean installation passes.
+
+## Release qualification
+
+Release builds use the tagged source, `python -m build`, `twine check`, the
+full test suite, clean wheel installation, CLI smoke tests, and SHA-256
+checksum generation. No stable release is implied by a successful development
+branch build. The current branch is release-candidate material only because
+OAuth/OIDC, full MCP conformance, production deployment, and independent
+security audit remain incomplete.
