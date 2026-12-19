@@ -46,6 +46,7 @@ For a new project, PyPI's pending publisher registration is the supported way to
 * Only the dedicated `publish` job has `id-token: write`.
 * Publishing is not available to pull requests, branches, prerelease tags, or reusable workflows.
 * Manual dispatch accepts an explicit final tag, checks out that immutable tag, and verifies its version and ancestry before building.
+* Release-tag validation fetches `origin/main` without a shallow boundary, compares the resolved tag commit with checked-out `HEAD`, and emits the validated tag, commit, version, and main SHA.
 * The publish job receives only validated artifacts from the build job.
 * Third-party actions are pinned to immutable commit SHAs.
 * No `PYPI_API_TOKEN`, username, password, or OIDC token is written to logs or files.

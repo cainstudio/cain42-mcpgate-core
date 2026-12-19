@@ -47,6 +47,10 @@ jobs:
           PUSH_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          fail() {
+            echo "::error::$1" >&2
+            exit 1
+          }
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             release_tag="$DISPATCH_TAG"
           else
@@ -54,15 +58,34 @@ jobs:
           fi
           case "$release_tag" in
             v[0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "Invalid final release tag: $release_tag" >&2; exit 1 ;;
+            *) fail "Invalid final release tag: $release_tag" ;;
           esac
-          git fetch --no-tags origin main --depth=1
-          git fetch --tags --no-recurse-submodules origin
-          git rev-parse "$release_tag^{commit}" >/dev/null
-          git checkout --detach "$release_tag"
-          version="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          test "${release_tag#v}" = "$version"
-          git merge-base --is-ancestor HEAD origin/main
+          git fetch --no-tags origin "main:refs/remotes/origin/main" ||
+            fail "Unable to fetch origin/main for release ancestry validation"
+          git fetch --tags --no-recurse-submodules origin ||
+            fail "Unable to fetch release tags"
+          if ! tag_commit="$(git rev-parse "$release_tag^{commit}")"; then
+            fail "Unable to resolve release tag: $release_tag"
+          fi
+          git checkout --detach "$release_tag" ||
+            fail "Unable to check out release tag: $release_tag"
+          head_commit="$(git rev-parse HEAD)" ||
+            fail "Unable to resolve checked-out HEAD"
+          [ "$head_commit" = "$tag_commit" ] ||
+            fail "Checked-out HEAD $head_commit does not match tag commit $tag_commit"
+          if ! version="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"; then
+            fail "Unable to read package version from pyproject.toml"
+          fi
+          [ "${release_tag#v}" = "$version" ] ||
+            fail "Tag version ${release_tag#v} does not match package version $version"
+          main_commit="$(git rev-parse origin/main)" ||
+            fail "Unable to resolve origin/main"
+          git merge-base --is-ancestor "$head_commit" "$main_commit" ||
+            fail "Release commit $head_commit is not an ancestor of origin/main $main_commit"
+          echo "Validated release tag: $release_tag"
+          echo "Validated tag commit: $tag_commit"
+          echo "Validated package version: $version"
+          echo "Validated main commit: $main_commit"
           echo "RELEASE_TAG=$release_tag" >> "$GITHUB_ENV"
 
       - name: Install test and build tools
