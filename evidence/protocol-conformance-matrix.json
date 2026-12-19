@@ -1,0 +1,72 @@
+{
+  "product": "MCPGate Core",
+  "sdk": {
+    "package": "mcp",
+    "version": "2.4.0",
+    "source": "https://github.com/modelcontextprotocol/python-sdk",
+    "tested_python": "3.14"
+  },
+  "protocol_versions": [
+    "2024-11-05",
+    "2025-03-26",
+    "2025-06-18",
+    "2025-11-25",
+    "2026-07-28"
+  ],
+  "requirements": [
+    {
+      "requirement": "JSON-RPC request and response routing",
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": "tests/test_gateway.py; tests/test_http_gateway.py; tests/test_sdk_interop.py"
+    },
+    {
+      "requirement": "Initialization and protocol negotiation",
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": "src/mcpgate/http_gateway.py; tests/test_sdk_interop.py"
+    },
+    {
+      "requirement": "Official SDK HTTP client interoperability",
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": "tests/test_sdk_interop.py::test_official_sdk_http_client_uses_gateway_and_real_upstream"
+    },
+    {
+      "requirement": "Official SDK stdio client interoperability",
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": "tests/test_sdk_interop.py::test_official_sdk_stdio_client_uses_gateway_and_real_upstream"
+    },
+    {
+      "requirement": "Tool discovery and invocation",
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": "tests/test_sdk_interop.py"
+    },
+    {
+      "requirement": "Notifications",
+      "status": "IMPLEMENTED_NOT_FULLY_TESTED",
+      "evidence": "src/mcpgate/http_gateway.py; existing gateway tests",
+      "limitation": "No independent SDK assertion of server-initiated notification delivery"
+    },
+    {
+      "requirement": "Server-to-client streaming and resumable events",
+      "status": "PARTIALLY_IMPLEMENTED",
+      "evidence": "src/mcpgate/http_gateway.py",
+      "limitation": "Bounded GET SSE stream exists, but long-lived event delivery and resume are not independently verified"
+    },
+    {
+      "requirement": "Cancellation propagation",
+      "status": "NOT_IMPLEMENTED",
+      "evidence": "No verified cancellation propagation test",
+      "limitation": "Gateway does not yet terminate or cancel an in-flight upstream request on client cancellation"
+    },
+    {
+      "requirement": "Session ownership and cleanup",
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": "tests/test_http_gateway.py; tests/test_sdk_interop.py"
+    },
+    {
+      "requirement": "Full MCP conformance",
+      "status": "PARTIALLY_IMPLEMENTED",
+      "evidence": "This matrix",
+      "limitation": "Resources, prompts, elicitation, cancellation, and complete event semantics remain outside verified coverage"
+    }
+  ]
+}

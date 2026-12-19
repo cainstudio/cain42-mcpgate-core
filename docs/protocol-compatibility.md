@@ -10,11 +10,12 @@ is **not** yet a complete MCP client, server, or transport implementation.
 | `tools/call` policy filtering | Implemented and tested | `src/mcpgate/cli.py`, `tests/test_cli.py` |
 | stdio process launching and downstream routing | Implemented for newline JSON-RPC mediation | `src/mcpgate/gateway.py`, `tests/test_gateway.py` |
 | Streamable HTTP | Implemented for bounded POST/GET/DELETE sessions | `src/mcpgate/http_gateway.py`, `tests/test_http_gateway.py` |
-| MCP initialization/version negotiation | Implemented for `2025-03-26` and `2025-06-18`; upstream response is relayed | `StreamableHTTPGateway._new_session` |
+| MCP initialization/version negotiation | Implemented for `2025-03-26`, `2025-06-18`, `2025-11-25`, and `2026-07-28`; upstream response is relayed | `StreamableHTTPGateway._new_session` |
 | Tool discovery and schema validation | Tool discovery is relayed; JSON-RPC shape is validated but tool schemas are not | `tests/test_http_gateway.py` |
 | Resources and prompts | Not implemented | No handlers |
 | Progress, cancellation, elicitation | Not implemented | No session transport |
 | OAuth/OIDC MCP authorization | Not implemented; local bearer adapter only | `src/mcpgate/identity.py` |
+| Official MCP Python SDK interoperability | Tested with `mcp==2.4.0` over HTTP and stdio | `tests/test_sdk_interop.py`, `evidence/protocol-conformance-matrix.json` |
 
 The implementation was compared against the official MCP specification
 (`2026-07-28`) and the official Python SDK's documented stdio and Streamable
@@ -30,3 +31,9 @@ stream, notifications, session deletion, request-size limits, upstream
 timeouts, and fail-closed upstream errors. It does not yet claim complete MCP
 conformance for cancellation, long-lived event delivery, or every transport
 negotiation detail.
+
+The official SDK's modern `server/discover` flow and client tool operations
+have been tested against an official SDK `MCPServer` upstream. The SDK test
+proves independent client initialization/discovery, real tool execution, and
+denial before upstream invocation. It does not prove complete conformance;
+see [`evidence/protocol-conformance-matrix.json`](../evidence/protocol-conformance-matrix.json).

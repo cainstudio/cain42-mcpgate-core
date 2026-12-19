@@ -20,7 +20,12 @@ from .identity import Authenticator, AuthenticationError, RejectAllAuthenticator
 from .policy import Policy
 
 MAX_MESSAGE_BYTES = 1024 * 1024
-SUPPORTED_PROTOCOL_VERSIONS = frozenset({"2025-03-26", "2025-06-18"})
+SUPPORTED_PROTOCOL_VERSIONS = frozenset({
+    "2025-03-26",
+    "2025-06-18",
+    "2025-11-25",
+    "2026-07-28",
+})
 
 
 class UpstreamError(RuntimeError):
@@ -247,12 +252,93 @@ class _Handler(BaseHTTPRequestHandler):
     def _error(self, status: int, request_id: Any, code: int, message: str) -> None:
         self._send_json(status, jsonrpc_error(request_id, code, message))
 
+    @staticmethod
+    def _modernize_result(response: dict[str, Any]) -> dict[str, Any]:
+        result = response.get("result")
+        if not isinstance(result, dict):
+            return response
+        result = dict(result)
+        result.setdefault("resultType", "complete")
+        if "tools" in result or "resources" in result or "prompts" in result:
+            result.setdefault("ttlMs", 0)
+            result.setdefault("cacheScope", "private")
+        updated = dict(response)
+        updated["result"] = result
+        return updated
+
     def _authenticate(self):
         try:
             return self.gateway.authenticator.authenticate(self.headers)
         except AuthenticationError as exc:
             self._error(HTTPStatus.UNAUTHORIZED, None, -32000, str(exc))
             return None
+
+    def _handle_stateless_modern(self, message: dict[str, Any], principal: Principal) -> None:
+        """Handle 2026 requests, whose transport does not use server sessions."""
+        if message.get("method") == "tools/call":
+            try:
+                decision, receipt = enforce_tool_call(
+                    self.gateway.policy,
+                    message,
+                    actor=principal.subject,
+                    context={
+                        "method": message.get("method"),
+                        "tenant": principal.tenant,
+                        "identity_kind": principal.kind,
+                    },
+                )
+            except ValueError as exc:
+                self._error(HTTPStatus.BAD_REQUEST, message.get("id"), -32602, str(exc))
+                return
+            self.gateway._record(receipt)
+            if decision.decision != "allow":
+                self._send_json(
+                    HTTPStatus.OK,
+                    jsonrpc_error(
+                        message.get("id"),
+                        -32001,
+                        f"MCPGate {decision.decision}: {decision.reason}",
+                        receipt["decision"],
+                    ),
+                )
+                return
+
+        upstream = UpstreamProcess(self.gateway.upstream, timeout=self.gateway.timeout)
+        try:
+            initialize = {
+                "jsonrpc": "2.0",
+                "id": "__mcpgate_initialize__",
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-11-25",
+                    "capabilities": {},
+                    "clientInfo": {"name": "MCPGate", "version": "0.2"},
+                },
+            }
+            initialized = upstream.request(initialize)
+            if "error" in initialized:
+                self._error(HTTPStatus.BAD_GATEWAY, message.get("id"), -32002, "upstream initialization failed")
+                return
+            upstream_message = dict(message)
+            if isinstance(message.get("params"), dict):
+                upstream_params = dict(message["params"])
+                upstream_params.pop("_meta", None)
+                upstream_message["params"] = upstream_params
+            if "id" in message:
+                response = upstream.request(upstream_message)
+                response = self._modernize_result(response)
+                if self.headers.get("Accept", "").find("text/event-stream") >= 0:
+                    self._send_sse(HTTPStatus.OK, response)
+                else:
+                    self._send_json(HTTPStatus.OK, response)
+            else:
+                upstream.notify(upstream_message)
+                self.send_response(HTTPStatus.ACCEPTED)
+                self.end_headers()
+        except UpstreamError as exc:
+            self._error(HTTPStatus.BAD_GATEWAY, message.get("id"), -32002, str(exc))
+        finally:
+            upstream.close()
 
     def _read_message(self) -> dict[str, Any] | None:
         length = self.headers.get("Content-Length")
@@ -289,6 +375,17 @@ class _Handler(BaseHTTPRequestHandler):
             else None
         )
         session_id = self.headers.get("Mcp-Session-Id")
+        if message.get("method") == "server/discover" and not session_id:
+            try:
+                probe = UpstreamProcess(self.gateway.upstream, timeout=self.gateway.timeout)
+                try:
+                    response = probe.request(message)
+                finally:
+                    probe.close()
+                self._send_json(HTTPStatus.OK, response)
+            except UpstreamError as exc:
+                self._error(HTTPStatus.BAD_GATEWAY, message.get("id"), -32002, str(exc))
+            return
         if message.get("method") == "initialize":
             if session_id:
                 self._error(HTTPStatus.BAD_REQUEST, message.get("id"), -32600, "session already supplied for initialize")
@@ -305,6 +402,10 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_sse(HTTPStatus.OK, response, session_id=session.session_id)
             else:
                 self._send_json(HTTPStatus.OK, response, session_id=session.session_id)
+            return
+
+        if not session_id and self.headers.get("MCP-Protocol-Version") == "2026-07-28":
+            self._handle_stateless_modern(message, principal)
             return
 
         session = self.gateway.get_session(session_id)

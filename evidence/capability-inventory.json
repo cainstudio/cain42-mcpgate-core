@@ -10,9 +10,27 @@
     "branch": "evolution/mcp-gateway",
     "implementation_status": "In progress; no stable release claim"
   },
+  "verification": [
+    {
+      "command": "PYTHONPATH=src pytest -q",
+      "outcome": "38 passed, 1 skipped when optional MCP SDK is absent"
+    },
+    {
+      "command": "PYTHONPATH=src .venv-sdk/bin/pytest -q",
+      "outcome": "41 passed with mcp==2.4.0 installed"
+    },
+    {
+      "command": "python3 -m json.tool evidence/capability-inventory.json",
+      "outcome": "valid JSON"
+    },
+    {
+      "command": "python3 -m json.tool evidence/protocol-conformance-matrix.json",
+      "outcome": "valid JSON"
+    }
+  ],
   "statuses": [
-    "IMPLEMENTED",
     "IMPLEMENTED_AND_TESTED",
+    "IMPLEMENTED_NOT_FULLY_TESTED",
     "PARTIALLY_IMPLEMENTED",
     "NOT_IMPLEMENTED",
     "NOT_APPLICABLE"
@@ -161,10 +179,29 @@
       ]
     },
     {
+      "feature": "Official MCP Python SDK interoperability",
+      "current_implementation": "Optional pinned mcp==2.4.0 dependency with official SDK client tests against HTTP and stdio gateway paths and an official SDK upstream server fixture",
+      "missing_components": "Official SDK cancellation, long-lived server events, and complete conformance coverage",
+      "security_implications": "Independent SDK clients reach the shared enforcement path; denied calls are tested against an upstream invocation log",
+      "required_tests": [
+        "Official SDK HTTP client initialization and discovery",
+        "Official SDK HTTP tool invocation and denial",
+        "Official SDK stdio client through gateway",
+        "Real upstream invocation evidence"
+      ],
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": [
+        "pyproject.toml",
+        "tests/fixtures/official_sdk_server.py",
+        "tests/test_sdk_interop.py",
+        "evidence/evolution-slice-3.md"
+      ]
+    },
+    {
       "feature": "Standards-based identity",
-      "current_implementation": "None",
+      "current_implementation": "Authentication interface and static bearer adapter used by SDK HTTP interoperability tests",
       "missing_components": "OAuth 2.1/OIDC, PKCE, JWT validation, issuer/audience checks, JWKS rotation, revocation, and secure sessions",
-      "security_implications": "No trusted remote identity boundary exists",
+      "security_implications": "Static bearer validation is not OAuth/OIDC and must not be treated as a production identity provider",
       "required_tests": [
         "Valid and expired tokens",
         "Issuer and audience rejection",

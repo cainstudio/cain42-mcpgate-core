@@ -47,6 +47,14 @@ publication are prepared but are not verified until an authorized maintainer
 configures the destinations and completes clean-environment installation
 tests; see [`docs/distribution.md`](docs/distribution.md).
 
+Official MCP SDK interoperability tests use the pinned `mcp==2.4.0` optional
+extra on Python 3.11+:
+
+```bash
+python3 -m pip install -e '.[mcp]'
+PYTHONPATH=src pytest -q
+```
+
 The demo evaluates three synthetic requests:
 
 ```text
