@@ -1,0 +1,61 @@
+{
+  "workflow_run": {
+    "id": 50489879614,
+    "url": "https://github.com/cainstudio/cain42-mcpgate-core/actions/runs/50489879614",
+    "source_sha": "26473d789c2fe2a7895976555acbaab2011a818",
+    "event": "workflow_dispatch",
+    "input": "v0.1.0",
+    "build_job_conclusion": "failure",
+    "publish_job_conclusion": "skipped"
+  },
+  "root_cause": {
+    "command": "git merge-base --is-ancestor HEAD origin/main",
+    "exit_code": 1,
+    "preceding_command": "git fetch --no-tags origin main --depth=1",
+    "cause": "The shallow fetch created a boundary at the main tip, preventing ancestry traversal from the checked-out release commit."
+  },
+  "release_identity": {
+    "tag": "v0.1.0",
+    "annotated_tag_object": "91db63ad8dbab492f3bf07770bd49605067e874c",
+    "tag_commit": "810f1bfe1966bd1199f985aa80210a163393d97b",
+    "package_version": "0.1.0"
+  },
+  "repair": {
+    "commit": "9f4d005a8251e3c0e082ca4c6d220534ab622fb7",
+    "changes": [
+      "Removed shallow main fetch",
+      "Fetched origin/main explicitly",
+      "Compared resolved tag commit with checked-out HEAD",
+      "Added diagnostics and explicit validation errors",
+      "Added regression tests"
+    ],
+    "published_to_main": true
+  },
+  "non_publishing_validation": {
+    "main_tests": "23 passed",
+    "tag_tests": "19 passed",
+    "tag_validation_replay": "PASS",
+    "build": "PASS",
+    "twine_check": "PASS",
+    "clean_wheel_install": "PASS",
+    "cli": "PASS",
+    "allow": "PASS",
+    "deny": "PASS",
+    "default_deny": "PASS",
+    "malformed_request": "PASS",
+    "jsonl_receipts": "PASS",
+    "production_dispatch_after_repair": "NOT RUN"
+  },
+  "artifacts": {
+    "cain42_mcpgate_core-0.1.0-py3-none-any.whl": "6c2bd45f3f8c6b913614e16ba46a3bed271bc3c5eca5d93ef0b52a5ed3644b73",
+    "cain42_mcpgate_core-0.1.0.tar.gz": "52d2868af46312673bedcdf1c9b0e3bcb676abbc0ad309f8e3eac2ba23631c77"
+  },
+  "publishing": {
+    "pypi_project_registration": "UNKNOWN",
+    "oidc_result": "NOT ATTEMPTED",
+    "provenance": "UNAVAILABLE",
+    "next_action": "Administrator dispatches release.yml from main with release_tag exactly v0.1.0."
+  },
+  "verdict": "TAG_VALIDATION_REPAIRED_READY_FOR_ADMIN_DISPATCH"
+}
+
