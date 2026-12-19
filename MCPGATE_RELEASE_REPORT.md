@@ -2,20 +2,26 @@
 
 ## Local result
 
-- Candidate tests: **12 passed**.
+- Candidate tests: **18 passed**.
 - Demo: one allowed request, two denied requests, three JSONL receipts.
 - Default-deny policy: validated.
 - Protected `.env` path: denied before the broad workspace allow rule.
-- Clean wheel/install test: pending in this campaign workspace.
+- Wheel and source distribution: built successfully.
+- Clean wheel installation and CLI execution outside the repository: verified on Python 3.14.
+- Real terminal transcript: `assets/mcpgate-demo.terminal`.
+- Real GIF: `assets/mcpgate-demo.gif`, 1280x620, approximately 117 KB.
+- Markdown local links, JSON, YAML, and Git diff checks: passed.
 
 ## Publication state
 
-No commit, push, package publication, or release was performed. The source remains a local candidate copied from the public repository. Existing Apache-2.0 licensing was not changed.
+The MCPGate implementation changes in this mission remain local and are not pushed.
+Existing Apache-2.0 licensing was not changed. PyPI and GitHub Release publication were
+not performed.
 
 ## Next approvals
 
-1. Owner approval of the release candidate and README direction.
+1. Hosted external-consumer verification of `action.yml`.
 2. Security review of proxy placement and untrusted tool-server behavior.
 3. Dependency and package-content review.
 4. Clean Python 3.10–3.14 installation matrix.
-5. Explicit authorization before any external publication.
+5. Explicit authorization before any package or release publication.

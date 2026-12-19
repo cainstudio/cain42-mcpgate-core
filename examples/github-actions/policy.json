@@ -1,0 +1,13 @@
+{
+  "version": "1",
+  "name": "ci-default-deny",
+  "default": "deny",
+  "rules": [
+    {
+      "id": "allow-project-status",
+      "tool": "read_project_status",
+      "action": "allow",
+      "reason": "The synthetic status read is explicitly permitted."
+    }
+  ]
+}

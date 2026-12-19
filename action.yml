@@ -1,0 +1,111 @@
+name: MCPGate policy evaluation
+description: Validate an MCPGate policy and optionally evaluate one JSON request.
+inputs:
+  policy:
+    description: Workspace-relative JSON or YAML policy path.
+    required: false
+    default: policies/examples/default-deny.json
+  request:
+    description: Optional JSON request object containing tool/name and args/arguments.
+    required: false
+  receipts:
+    description: Workspace-relative JSONL receipt path.
+    required: false
+    default: mcpgate-receipts.jsonl
+outputs:
+  policy:
+    description: Validated policy name.
+    value: ${{ steps.evaluate.outputs.policy }}
+  decision:
+    description: Request decision when request is supplied.
+    value: ${{ steps.evaluate.outputs.decision }}
+  receipts:
+    description: Receipt path.
+    value: ${{ steps.evaluate.outputs.receipts }}
+runs:
+  using: composite
+  steps:
+    - name: Install MCPGate from action source
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        python3 -m pip install --disable-pip-version-check --no-deps "$ACTION_PATH" >/dev/null
+    - name: Validate policy and evaluate request
+      id: evaluate
+      shell: bash
+      env:
+        POLICY_INPUT: ${{ inputs.policy }}
+        REQUEST_INPUT: ${{ inputs.request }}
+        RECEIPTS_INPUT: ${{ inputs.receipts }}
+        WORKSPACE: ${{ github.workspace }}
+      run: |
+        set -euo pipefail
+        policy="$(python3 - "$WORKSPACE" "$POLICY_INPUT" <<'PY'
+        import os, sys
+        from pathlib import Path
+        root = Path(sys.argv[1]).resolve()
+        candidate = (root / sys.argv[2]).resolve()
+        if root not in candidate.parents and candidate != root:
+            raise SystemExit("MCPGate policy path must remain inside the workspace")
+        if not candidate.is_file():
+            raise SystemExit(f"MCPGate policy does not exist: {sys.argv[2]}")
+        print(candidate)
+        PY
+        )"
+        summary="$(mktemp)"
+        trap 'rm -f "$summary" "$summary.receipt"' EXIT
+        mcpgate validate --policy "$policy" >"$summary"
+        policy_name="$(python3 - "$summary" <<'PY'
+        import json, sys
+        print(json.load(open(sys.argv[1], encoding="utf-8"))["name"])
+        PY
+        )"
+        echo "policy=$policy_name" >> "$GITHUB_OUTPUT"
+        echo "receipts=$RECEIPTS_INPUT" >> "$GITHUB_OUTPUT"
+        if [ -z "$REQUEST_INPUT" ]; then
+          echo "decision=not-requested" >> "$GITHUB_OUTPUT"
+          {
+            echo "### MCPGate"
+            echo ""
+            echo "Policy \`$policy_name\` validated successfully."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+        fi
+        receipt_path="$(python3 - "$WORKSPACE" "$RECEIPTS_INPUT" <<'PY'
+        import sys
+        from pathlib import Path
+        root = Path(sys.argv[1]).resolve()
+        candidate = (root / sys.argv[2]).resolve()
+        if root not in candidate.parents:
+            raise SystemExit("MCPGate receipt path must remain inside the workspace")
+        candidate.parent.mkdir(parents=True, exist_ok=True)
+        print(candidate)
+        PY
+        )"
+        set +e
+        mcpgate check --policy "$policy" --request "$REQUEST_INPUT" --receipts "$receipt_path" --full >"$summary.receipt"
+        status=$?
+        set -e
+        if [ "$status" -ne 0 ] && [ "$status" -ne 2 ] && [ "$status" -ne 3 ]; then
+          echo "MCPGate evaluation failed with exit code $status" >&2
+          exit "$status"
+        fi
+        decision="$(python3 - "$summary.receipt" <<'PY'
+        import json, sys
+        print(json.load(open(sys.argv[1], encoding="utf-8"))["decision"]["decision"])
+        PY
+        )"
+        echo "decision=$decision" >> "$GITHUB_OUTPUT"
+        {
+          echo "### MCPGate"
+          echo ""
+          echo "- Policy: \`$policy_name\`"
+          echo "- Decision: \`$decision\`"
+          echo "- Receipt: \`$RECEIPTS_INPUT\`"
+        } >> "$GITHUB_STEP_SUMMARY"
+        if [ "$status" -ne 0 ]; then
+          echo "MCPGate decision was $decision; failing closed." >&2
+          exit "$status"
+        fi

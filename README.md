@@ -4,16 +4,23 @@
 
 Control what your agent can execute. Inspect every decision. Keep an evidence trail.
 
-![MCPGate decision flow](assets/mcpgate-architecture.svg)
+**AGENT PROPOSES → MCPGATE EVALUATES → POLICY DECIDES → SYSTEM EXECUTES → RECEIPT RECORDS**
 
-## 30-second quickstart
+![MCPGate decision flow](assets/mcpgate-architecture.svg)
+![MCPGate 20-second demo](assets/mcpgate-demo.gif)
+
+## One-minute quickstart
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python3 -m pip install -e .
+python3 -m pip install cain42-mcpgate-core  # after the approved PyPI release
 mcpgate demo --receipts demo-receipts.jsonl
 ```
+
+The package is currently a release candidate and has **not** been published to PyPI. For
+the current source, build a wheel locally or use the development installation in
+[MCPGATE_INSTALLATION.md](MCPGATE_INSTALLATION.md).
 
 The demo evaluates three synthetic requests:
 
@@ -51,6 +58,24 @@ mcpgate validate --policy policies/examples/default-deny.json
 
 Policies use ordered rules with glob tool names and argument conditions. See [`docs/policy-spec.md`](docs/policy-spec.md).
 
+## GitHub Actions
+
+External repositories can consume the reusable composite action:
+
+```yaml
+- uses: cainstudio/cain42-mcpgate-core@main
+  with:
+    policy: policies/examples/default-deny.json
+    request: '{"tool":"read_file","args":{"path":"/workspace/README.md"}}'
+    receipts: artifacts/mcpgate-receipts.jsonl
+```
+
+The action validates the policy, optionally evaluates one request, writes a receipt,
+publishes only decision metadata to the job summary, and fails closed on evaluation
+errors or `deny`/`require_approval`. See [`action.yml`](action.yml) and
+[`docs/github-action.md`](docs/github-action.md). Pin a reviewed commit in consumer
+workflows rather than tracking `main`.
+
 ## MCP-style proxy
 
 ```bash
@@ -83,10 +108,17 @@ This is an open-core preview release candidate. The local candidate is not publi
 
 ## Documentation
 
+- [Quickstart](docs/quickstart.md)
 - [Installation](MCPGATE_INSTALLATION.md)
 - [Demo](MCPGATE_DEMO.md)
 - [Integrations](MCPGATE_INTEGRATIONS.md)
+- [Architecture](docs/architecture.md)
+- [Receipts](docs/receipts.md)
+- [GitHub Action](docs/github-action.md)
 - [Threat model](MCPGATE_THREAT_MODEL.md)
+- [Limitations](docs/limitations.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Release process](docs/release-process.md)
 - [Policy specification](docs/policy-spec.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)

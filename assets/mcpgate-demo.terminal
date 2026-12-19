@@ -1,0 +1,24 @@
+Script started on 2026-12-19 11:31:24+00:00 [COMMAND="PYTHONPATH=src python3 -m mcpgate demo --policy policies/examples/default-deny.json" <not executed on terminal>]
+REQUEST 001
+ACTION: READ PROJECT STATUS
+VERDICT: ALLOWED
+RULE: allow-read-workspace
+REASON: Reading files inside /workspace is allowed
+RECEIPT SHA256: b9d41daf93ecca86f6ebb35082095d644201d4a3a0a6180ac60f4e3525a11040
+
+REQUEST 002
+ACTION: SIMULATED DESTRUCTIVE SHELL OPERATION
+VERDICT: DENIED
+RULE: deny-shell
+REASON: Shell execution is denied by default
+RECEIPT SHA256: f3a86ff87869a02a4c2fab17ed8175fe4bbfd0aa21b3d7770b4c2112c0eadeca
+
+REQUEST 003
+ACTION: SIMULATED SECRET ACCESS
+VERDICT: DENIED
+RULE: deny-protected-environment
+REASON: Protected environment files are denied
+RECEIPT SHA256: e5136469303ff28538fc1d3b766db0917c5ef21378d51fe45befb4b313b857df
+
+
+Script done on 2026-12-19 11:31:24+00:00 [COMMAND_EXIT_CODE="0"]

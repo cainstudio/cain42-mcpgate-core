@@ -1,4 +1,4 @@
-# MCPGate 30-Second Demo
+# MCPGate 20-Second Demo
 
 Run from the repository root:
 
@@ -8,6 +8,10 @@ python3 -m venv .venv
 pip install -e .
 mcpgate demo --receipts demo-receipts.jsonl
 ```
+
+The README GIF at [`assets/mcpgate-demo.gif`](assets/mcpgate-demo.gif) is rendered from
+the real transcript captured by this command. The transcript is retained at
+[`assets/mcpgate-demo-transcript.txt`](assets/mcpgate-demo-transcript.txt).
 
 Expected deterministic outcomes:
 

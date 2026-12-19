@@ -1,0 +1,20 @@
+name: Consumer MCPGate policy check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - uses: cainstudio/cain42-mcpgate-core@main
+        with:
+          policy: examples/github-actions/policy.json
+          request: '{"tool":"read_project_status","args":{"scope":"repository"}}'
+          receipts: artifacts/mcpgate-receipts.jsonl
