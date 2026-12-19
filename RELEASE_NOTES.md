@@ -1,6 +1,6 @@
 # MCPGate Core 0.1.0 Release Candidate
 
-This release candidate targets the proposed `v0.1.0` production release after the
+This `v0.1.0-rc2` release candidate targets the proposed `v0.1.0` production release after the
 acceptance matrix, hosted consumer workflow, and human legal/release approvals pass.
 
 ## Included

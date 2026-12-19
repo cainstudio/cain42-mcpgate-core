@@ -1,8 +1,8 @@
 # MCPGate Core release acceptance matrix
 
 Review date: 2026-12-19  
-Candidate source: `4dd12afc8637643c3c102c5830c62c17a2787e4a` (`v0.1.0-rc1`)  
-Updated source for proposed RC2: recorded by the release commit after this review
+RC1 source: `4dd12afc8637643c3c102c5830c62c17a2787e4a` (`v0.1.0-rc1`)
+Current candidate source: `4c67b3508060c34877c9cddd68a1d263ac4b37ae` (proposed `v0.1.0-rc2`)
 
 Statuses are limited to `PASS`, `FAIL`, `BLOCKED`, `NOT TESTED`, and `NOT APPLICABLE`.
 

@@ -2,7 +2,7 @@
 
 Review date: 2026-12-19  
 Reviewer role: security and release engineering  
-Review target: `4dd12afc8637643c3c102c5830c62c17a2787e4a`
+Review target: `4c67b3508060c34877c9cddd68a1d263ac4b37ae`
 
 ## Verified controls
 
