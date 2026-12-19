@@ -4,7 +4,9 @@
 2. Build both wheel and source distribution in a clean environment.
 3. Review license, dependency provenance, history, and distribution contents.
 4. Obtain explicit owner and legal approval.
-5. Create a reviewed tag and GitHub Release.
-6. Publish to PyPI only after the release artifact and provenance review pass.
+5. Create a reviewed immutable tag and GitHub Release.
+6. Let `.github/workflows/release.yml` run tests, build the wheel and source distribution,
+   validate them with Twine, generate `SHA256SUMS.txt`, and attach missing assets.
 
-The current repository state is a release candidate, not a published package or release.
+GitHub Releases are the official public distribution channel. No PyPI credentials, OIDC
+configuration, or external package registry account is required.

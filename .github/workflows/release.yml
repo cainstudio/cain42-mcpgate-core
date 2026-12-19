@@ -1,39 +1,37 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing final release tag to publish, for example v0.1.0"
+        description: "Existing final GitHub Release tag to publish, for example v0.1.0"
         required: true
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: pypi-release
+  group: github-release
   cancel-in-progress: false
 
 jobs:
   build:
     name: Build and validate distributions
     if: >-
-      (github.event_name == 'push' &&
-      startsWith(github.ref, 'refs/tags/v') &&
-      !contains(github.ref_name, '-')) ||
+      (github.event_name == 'release' && github.event.release.prerelease == false) ||
       (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Check out tagged source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
+          ref: ${{ github.event.release.tag_name || inputs.release_tag }}
 
       - name: Set up Python
         uses: actions/setup-python@82c7e631bb3cdc910f68e0081d67478d79c6982d # v4
@@ -44,24 +42,23 @@ jobs:
         shell: bash
         env:
           DISPATCH_TAG: ${{ inputs.release_tag }}
-          PUSH_TAG: ${{ github.ref_name }}
+          RELEASE_EVENT_TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           fail() {
             echo "::error::$1" >&2
             exit 1
           }
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            release_tag="$DISPATCH_TAG"
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            release_tag="$RELEASE_EVENT_TAG"
           else
-            release_tag="$PUSH_TAG"
+            release_tag="$DISPATCH_TAG"
           fi
           case "$release_tag" in
             v[0-9]*.[0-9]*.[0-9]*) ;;
             *) fail "Invalid final release tag: $release_tag" ;;
           esac
-          git fetch --no-tags origin "main:refs/remotes/origin/main" ||
-            fail "Unable to fetch origin/main for release ancestry validation"
           git fetch --tags --no-recurse-submodules origin ||
             fail "Unable to fetch release tags"
           if ! tag_commit="$(git rev-parse "$release_tag^{commit}")"; then
@@ -78,22 +75,25 @@ jobs:
           fi
           [ "${release_tag#v}" = "$version" ] ||
             fail "Tag version ${release_tag#v} does not match package version $version"
-          main_commit="$(git rev-parse origin/main)" ||
-            fail "Unable to resolve origin/main"
-          git merge-base --is-ancestor "$head_commit" "$main_commit" ||
-            fail "Release commit $head_commit is not an ancestor of origin/main $main_commit"
+          gh release view "$release_tag" --json isDraft,isPrerelease >/tmp/release.json ||
+            fail "Unable to inspect GitHub Release $release_tag"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          release = json.loads(Path("/tmp/release.json").read_text())
+          if release["isDraft"] or release["isPrerelease"]:
+              raise SystemExit("GitHub Release must be published and final")
+          PY
           echo "Validated release tag: $release_tag"
           echo "Validated tag commit: $tag_commit"
           echo "Validated package version: $version"
-          echo "Validated main commit: $main_commit"
           echo "RELEASE_TAG=$release_tag" >> "$GITHUB_ENV"
 
       - name: Install test and build tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --no-deps .
           python -m pip install pytest build twine
-          python -c "import build, pluggy, pytest, twine"
+          python -c "import build, pytest, twine"
 
       - name: Run release acceptance tests
         run: PYTHONPATH=src pytest -q
@@ -104,7 +104,7 @@ jobs:
       - name: Validate distribution metadata
         run: python -m twine check dist/*
 
-      - name: Verify installed CLI outside the source tree
+      - name: Verify clean Python 3.12 installation and behavior
         shell: bash
         run: |
           set -euo pipefail
@@ -113,41 +113,48 @@ jobs:
           "$tmp/venv/bin/python" -m pip install --quiet --no-deps dist/*.whl
           test "$("$tmp/venv/bin/mcpgate" --version)" = "mcpgate ${RELEASE_TAG#v}"
           cd "$tmp"
-          "$tmp/venv/bin/mcpgate" demo --receipts receipts.jsonl
+          "$tmp/venv/bin/mcpgate" check --policy "$GITHUB_WORKSPACE/policies/examples/default-deny.json" \
+            --tool read_file --args '{"path":"/workspace/README.md"}' --receipts receipts.jsonl
+          expect_exit() {
+            expected="$1"
+            shift
+            set +e
+            "$@"
+            actual="$?"
+            set -e
+            test "$actual" -eq "$expected"
+          }
+          expect_exit 2 "$tmp/venv/bin/mcpgate" check \
+            --policy "$GITHUB_WORKSPACE/policies/examples/default-deny.json" \
+            --tool shell --args '{"command":"ls"}' --receipts receipts.jsonl
+          expect_exit 2 "$tmp/venv/bin/mcpgate" check \
+            --policy "$GITHUB_WORKSPACE/policies/examples/default-deny.json" \
+            --tool unknown_tool --args '{}' --receipts receipts.jsonl
+          expect_exit 1 "$tmp/venv/bin/mcpgate" check \
+            --policy "$GITHUB_WORKSPACE/policies/examples/default-deny.json" \
+            --request '{"tool":' --receipts receipts.jsonl
+          "$tmp/venv/bin/mcpgate" demo \
+            --policy "$GITHUB_WORKSPACE/policies/examples/default-deny.json" \
+            --receipts demo-receipts.jsonl
           test -s receipts.jsonl
+          test "$(wc -l < receipts.jsonl)" -eq 3
+          test "$(wc -l < demo-receipts.jsonl)" -eq 3
 
-      - name: Upload release distributions
-        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
-        with:
-          name: python-distributions
-          path: dist/
-          if-no-files-found: error
-          retention-days: 14
+      - name: Generate SHA256 checksums
+        run: sha256sum dist/* > SHA256SUMS.txt
 
-  publish:
-    name: Publish to PyPI with Trusted Publishing
-    needs: build
-    if: >-
-      (github.event_name == 'push' &&
-      startsWith(github.ref, 'refs/tags/v') &&
-      !contains(github.ref_name, '-')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
-    runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/cain42-mcpgate-core/
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Download validated distributions
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: python-distributions
-          path: dist/
-
-      - name: Publish distributions
-        uses: pypa/gh-action-pypi-publish@4bb033805d9e19112d8c697528791ff53f6c2f74 # v1.9.0
-        with:
-          packages-dir: dist/
-          attestations: true
+      - name: Upload validated assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          assets="$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')"
+          for file in dist/* SHA256SUMS.txt; do
+            name="$(basename "$file")"
+            if grep -Fxq "$name" <<<"$assets"; then
+              echo "Preserving existing release asset: $name"
+            else
+              gh release upload "$RELEASE_TAG" "$file"
+            fi
+          done

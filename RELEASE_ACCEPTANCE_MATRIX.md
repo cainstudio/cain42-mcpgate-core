@@ -57,7 +57,7 @@ human decision and is never inferred from a passing test.
 | F-05 | Security | Dependency review | provenance review | identified origins | documented | `PROVENANCE.md` | PASS | Human legal review pending |
 | F-06 | Security | Unsafe execution | proxy/action inspection | no tool execution | no execution | threat model | PASS | Host/runtime compromise out of scope |
 | F-07 | Security | Threat model | documentation | limitations documented | documented | `MCPGATE_THREAT_MODEL.md` | PASS | — |
-| G-01 | Docs | README install | inspect README command | truthful command | RC caveat included | `README.md` | PASS | PyPI not published |
+| G-01 | Docs | README install | inspect README command | truthful GitHub install | GitHub Release and tag commands | `README.md` | PASS | PyPI intentionally unused |
 | G-02 | Docs | Quickstart | docs/link check | links resolve locally | pass | static validation | PASS | Remote links not crawled |
 | G-03 | Docs | Action example | consumer fixture | complete example | present and run | `examples/github-actions` | PASS | Uses reviewed commit pin |
 | G-04 | Docs | Integrations | inspect examples | limitations stated | stated | `MCPGATE_INTEGRATIONS.md` | PASS | Native adapters absent |
@@ -71,7 +71,11 @@ technical failure remains in the tested scope. Production publication still requ
 human legal/release approval, and the missing-path Action case should be added before a
 future hardening release.
 
-## PyPI publishing infrastructure
+## Historical PyPI publishing evidence
+
+The following records are preserved for audit history only. PyPI publication is not part
+of the official distribution path and no PyPI credentials or OIDC configuration is
+required.
 
 | ID | Requirement | Exact command or workflow | Expected result | Evidence | Status | Known limitation |
 |---|---|---|---|---|---|---|
@@ -82,6 +86,5 @@ future hardening release.
 | H-05 | No permanent token | Inspect workflow and environment | No API-token secret required | `release.yml` | PASS | Owner must not add a token |
 | H-06 | Build and metadata checks | `build`, `twine check`, installed CLI smoke test | Valid wheel/sdist and CLI | `release.yml` | NOT TESTED | Workflow implements the checks; hosted execution is pending |
 
-PyPI authentication is not release approval. A production tag and PyPI publication
-still require explicit human approval after the pending publisher and `pypi` environment
-are configured.
+The GitHub Release workflow is the active publication gate. It validates artifacts,
+generates checksums, and preserves existing release assets rather than overwriting them.

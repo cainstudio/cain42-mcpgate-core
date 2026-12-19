@@ -14,13 +14,15 @@ Control what your agent can execute. Inspect every decision. Keep an evidence tr
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python3 -m pip install cain42-mcpgate-core  # after the approved PyPI release
+python3 -m pip install git+https://github.com/cainstudio/cain42-mcpgate-core.git@v0.1.0
 mcpgate demo --receipts demo-receipts.jsonl
 ```
 
-The package is currently a release candidate and has **not** been published to PyPI. For
-the current source, build a wheel locally or use the development installation in
-[MCPGATE_INSTALLATION.md](MCPGATE_INSTALLATION.md).
+GitHub Releases are the official public distribution channel. The latest verified release
+is [`v0.1.0`](https://github.com/cainstudio/cain42-mcpgate-core/releases/tag/v0.1.0).
+Alternatively, download the wheel from that release and install it with
+`python3 -m pip install ./cain42_mcpgate_core-0.1.0-py3-none-any.whl`.
+Supported Python versions are 3.10–3.14.
 
 The demo evaluates three synthetic requests:
 
@@ -88,7 +90,7 @@ This is a minimal newline-delimited JSON-RPC filter for `tools/call` messages, n
 
 ## Integrations
 
-Copyable stdio configuration examples are provided for Claude Desktop and Cursor in [`examples/`](examples/). LangGraph, LangChain, and OpenAI SDK adapters are not implemented in this release candidate.
+Copyable stdio configuration examples are provided for Claude Desktop and Cursor in [`examples/`](examples/). LangGraph, LangChain, and OpenAI SDK adapters are not implemented in this release.
 
 ## Decision receipts
 
@@ -104,7 +106,10 @@ The candidate workflow at [`.github/workflows/mcpgate-policy.yml`](.github/workf
 
 ## Status and license
 
-This is an open-core preview release candidate. The local candidate is not published to PyPI. The repository license is Apache-2.0; commercial hosted control planes, enterprise RBAC/SSO, managed approvals, fleet telemetry, managed keys, and hosted evidence exports are outside this repository.
+This is an open-core preview release distributed through GitHub Releases, not PyPI. The
+repository license is Apache-2.0; commercial hosted control planes, enterprise RBAC/SSO,
+managed approvals, fleet telemetry, managed keys, and hosted evidence exports are outside
+this repository.
 
 ## Documentation
 

@@ -18,4 +18,4 @@ The repository includes copyable stdio configuration examples in `examples/claud
 
 ## LangGraph, LangChain, and OpenAI tool calling
 
-No native adapter is implemented in this release candidate. Integrating those frameworks requires routing their tool-call boundary through the same evaluator; it must not be advertised as complete until an executable adapter and tests exist.
+No native adapter is implemented in this release. Integrating those frameworks requires routing their tool-call boundary through the same evaluator; it must not be advertised as complete until an executable adapter and tests exist.

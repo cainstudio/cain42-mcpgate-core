@@ -1,4 +1,7 @@
-# PyPI Trusted Publishing
+# Historical PyPI Trusted Publishing Record
+
+This document is preserved as release evidence. PyPI is not an official distribution
+channel for MCPGate, and no action from this document is required.
 
 MCPGate uses PyPI Trusted Publishing through GitHub Actions OIDC. The workflow does not read or store a PyPI API token.
 

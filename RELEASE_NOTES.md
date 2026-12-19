@@ -16,7 +16,7 @@ technical release note.
 
 ## Known limitations
 
-- PyPI publication is not complete.
+- GitHub Releases are the official distribution channel; PyPI publication is not used.
 - MCPGate is not a complete MCP transport server.
 - Only calls routed through the local proxy are evaluated.
 - No host isolation, immutable receipt storage, external attestation, or native LangGraph,
@@ -26,3 +26,13 @@ technical release note.
 
 Review policy ordering and run `mcpgate validate` before adopting a new candidate. Keep
 the default action set to `deny` unless every allow rule is deliberate and tested.
+
+## Distribution
+
+Install from the tagged source:
+
+```bash
+python3 -m pip install git+https://github.com/cainstudio/cain42-mcpgate-core.git@v0.1.0
+```
+
+Or download the wheel and verify it against the release `SHA256SUMS.txt` before installing.

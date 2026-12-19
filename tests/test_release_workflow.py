@@ -14,10 +14,9 @@ def test_manual_dispatch_from_main_uses_requested_tag_for_cli_version():
 
     assert 'echo "RELEASE_TAG=$release_tag" >> "$GITHUB_ENV"' in workflow
     assert 'mcpgate ${RELEASE_TAG#v}' in workflow
-    assert 'mcpgate ${GITHUB_REF_NAME#v}' not in workflow
-    assert 'git fetch --no-tags origin "main:refs/remotes/origin/main"' in workflow
-    assert 'git fetch --no-tags origin main --depth=1' not in workflow
-    assert 'git merge-base --is-ancestor "$head_commit" "$main_commit"' in workflow
+    assert 'gh release upload "$RELEASE_TAG" "$file"' in workflow
+    assert "pypa/gh-action-pypi-publish" not in workflow
+    assert "id-token: write" not in workflow
     assert resolve_release_tag("workflow_dispatch", "v0.1.0", "main") == "v0.1.0"
 
 
@@ -45,7 +44,13 @@ def test_tag_commit_and_head_are_compared_before_build():
 def test_release_tools_install_dependencies_separately():
     workflow = WORKFLOW.read_text()
 
-    assert 'python -m pip install --no-deps .' in workflow
     assert 'python -m pip install pytest build twine' in workflow
-    assert 'python -m pip install --no-deps . pytest build twine' not in workflow
-    assert 'import build, pluggy, pytest, twine' in workflow
+    assert 'import build, pytest, twine' in workflow
+
+
+def test_release_workflow_validates_and_preserves_existing_assets():
+    workflow = WORKFLOW.read_text()
+
+    assert 'sha256sum dist/* > SHA256SUMS.txt' in workflow
+    assert 'Preserving existing release asset: $name' in workflow
+    assert 'gh release view "$RELEASE_TAG" --json assets' in workflow

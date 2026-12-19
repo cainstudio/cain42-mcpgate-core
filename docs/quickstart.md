@@ -1,7 +1,15 @@
 # Quickstart
 
-MCPGate can be used from a built wheel, a future approved package release, or a
-development checkout.
+MCPGate can be used from a GitHub Release wheel, directly from the tagged GitHub source,
+or a development checkout.
+
+## Official release installation
+
+```bash
+python3 -m pip install git+https://github.com/cainstudio/cain42-mcpgate-core.git@v0.1.0
+# Or install the downloaded GitHub Release wheel:
+python3 -m pip install ./cain42_mcpgate_core-0.1.0-py3-none-any.whl
+```
 
 ## Local wheel
 
