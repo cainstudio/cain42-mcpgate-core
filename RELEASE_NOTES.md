@@ -1,7 +1,9 @@
-# MCPGate Core 0.1.0 Release Candidate
+# MCPGate Core v0.1.0
 
-This `v0.1.0-rc2` release candidate targets the proposed `v0.1.0` production release after the
-acceptance matrix, hosted consumer workflow, and human legal/release approvals pass.
+This production release follows `v0.1.0-rc1` and `v0.1.0-rc2`. The acceptance matrix,
+hosted consumer workflow, artifact review, and owner release approval are complete.
+Formal legal review remains a separate legal-process record, not a claim made by this
+technical release note.
 
 ## Included
 
