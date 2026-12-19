@@ -125,6 +125,16 @@ def test_http_pending_approval_is_non_executable_until_approved(tmp_path):
         gateway.close()
         thread.join(timeout=3)
         store.close()
+    receipts = [
+        json.loads(line)
+        for line in (tmp_path / "receipts.jsonl").read_text().splitlines()
+    ]
+    states = {
+        item["approval"]["state"]
+        for item in receipts
+        if "approval" in item and isinstance(item["approval"], dict)
+    }
+    assert {"PENDING", "APPROVED", "EXECUTING", "EXECUTED"} <= states
 
 
 def test_approval_binding_expiry_revocation_and_concurrent_claim(tmp_path):

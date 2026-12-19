@@ -207,17 +207,36 @@ class StreamableHTTPGateway:
     def approve_approval(self, approval_id: str, approver: Principal):
         if self.approval_store is None:
             raise PermissionError("approval authority is not configured")
-        return self.approval_store.approve(approval_id, approver)
+        approval = self.approval_store.approve(approval_id, approver)
+        self._record(seal_receipt({
+            "type": "cain42.mcpgate.approval.v1",
+            "approval": {
+                "approval_id": approval.approval_id,
+                "state": approval.state,
+                "approver": approval.approver,
+            },
+        }))
+        return approval
 
     def deny_approval(self, approval_id: str, approver: Principal):
         if self.approval_store is None:
             raise PermissionError("approval authority is not configured")
-        return self.approval_store.deny(approval_id, approver)
+        approval = self.approval_store.deny(approval_id, approver)
+        self._record(seal_receipt({
+            "type": "cain42.mcpgate.approval.v1",
+            "approval": {"approval_id": approval.approval_id, "state": approval.state},
+        }))
+        return approval
 
     def revoke_approval(self, approval_id: str):
         if self.approval_store is None:
             raise PermissionError("approval authority is not configured")
-        return self.approval_store.revoke(approval_id)
+        approval = self.approval_store.revoke(approval_id)
+        self._record(seal_receipt({
+            "type": "cain42.mcpgate.approval.v1",
+            "approval": {"approval_id": approval.approval_id, "state": approval.state},
+        }))
+        return approval
 
     def _new_session(self, initialize: dict[str, Any], principal: Principal) -> tuple[Session, dict[str, Any]]:
         params = initialize.get("params")
