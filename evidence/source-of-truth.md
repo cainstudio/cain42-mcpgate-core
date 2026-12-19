@@ -51,4 +51,3 @@ JSONL receipts are not an immutable audit service.
 OAuth/OIDC, a public approver control plane, shared multi-node approval storage,
 full MCP conformance, cancellation propagation, long-lived event resumption,
 and production Docker/Kubernetes qualification remain incomplete.
-
