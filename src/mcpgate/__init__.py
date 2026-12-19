@@ -3,5 +3,16 @@
 Default-deny policy enforcement for AI agent tool calls.
 """
 
-__all__ = ["__version__"]
-__version__ = "0.1.0"
+from .access import AuthorizationRequest, Authorizer, Grant, Principal
+from .approval import Approval, ApprovalStore
+
+__all__ = [
+    "Approval",
+    "ApprovalStore",
+    "AuthorizationRequest",
+    "Authorizer",
+    "Grant",
+    "Principal",
+    "__version__",
+]
+__version__ = "0.2.0rc1"

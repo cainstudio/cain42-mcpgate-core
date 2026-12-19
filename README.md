@@ -4,6 +4,23 @@
 
 Control what your agent can execute. Inspect every decision. Keep an evidence trail.
 
+## Latest Development: v0.2.0-rc1
+
+The current development implementation adds trusted RBAC/ABAC primitives,
+tenant-bound approvals with exact-argument binding and single-use replay
+protection, an offline receipt verifier, fail-closed JSON-RPC validation,
+Conda packaging, and gated Anaconda.org/Cloudsmith publication workflows.
+Local validation currently covers 33 tests and a policy-evaluation benchmark;
+see [`evidence/v0.2.0-rc1/`](evidence/v0.2.0-rc1/) for reproducible evidence.
+
+These primitives are not equivalent to a fully integrated production execution
+gateway. The implementation does not yet provide complete MCP Streamable HTTP
+transport, MCP initialization/version negotiation, tool discovery/schema
+routing, OAuth 2.1/OIDC, JWT/JWKS validation, durable multi-node approvals,
+native framework adapters, a connector ecosystem, telemetry exporters,
+production Docker/Kubernetes deployment, or complete downstream execution
+routing.
+
 **AGENT PROPOSES → MCPGATE EVALUATES → POLICY DECIDES → SYSTEM EXECUTES → RECEIPT RECORDS**
 
 ![MCPGate decision flow](assets/mcpgate-architecture.svg)
@@ -22,7 +39,10 @@ GitHub Releases are the official public distribution channel. The latest verifie
 is [`v0.1.0`](https://github.com/cainstudio/cain42-mcpgate-core/releases/tag/v0.1.0).
 Alternatively, download the wheel from that release and install it with
 `python3 -m pip install ./cain42_mcpgate_core-0.1.0-py3-none-any.whl`.
-Supported Python versions are 3.10–3.14.
+Supported Python versions are 3.10–3.14. Anaconda.org and Cloudsmith
+publication are prepared but are not verified until an authorized maintainer
+configures the destinations and completes clean-environment installation
+tests; see [`docs/distribution.md`](docs/distribution.md).
 
 The demo evaluates three synthetic requests:
 
@@ -124,9 +144,12 @@ this repository.
 - [Limitations](docs/limitations.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Release process](docs/release-process.md)
+- [Distribution](docs/distribution.md)
 - [Provenance](PROVENANCE.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 - [Release security review](RELEASE_SECURITY_REVIEW.md)
 - [Policy specification](docs/policy-spec.md)
+- [Authorization and approvals](docs/authorization.md)
+- [MCP protocol compatibility](docs/protocol-compatibility.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)

@@ -66,6 +66,10 @@ def _jsonrpc_error(req_id: Any, code: int, message: str, data: Any = None) -> di
     return {"jsonrpc": "2.0", "id": req_id, "error": err}
 
 
+def _proxy_error(req_id: Any, code: int, message: str) -> None:
+    print(json.dumps(_jsonrpc_error(req_id, code, message), ensure_ascii=False), flush=True)
+
+
 def cmd_proxy(args: argparse.Namespace) -> int:
     """Minimal stdio JSON-RPC filter for MCP-style tool calls.
 
@@ -84,19 +88,32 @@ def cmd_proxy(args: argparse.Namespace) -> int:
             continue
         try:
             msg = json.loads(line)
-        except Exception:
-            # pass through non-JSON lines
-            print(line, flush=True)
+        except json.JSONDecodeError as exc:
+            _proxy_error(None, -32700, f"Parse error: {exc.msg}")
             continue
 
-        method = msg.get("method") if isinstance(msg, dict) else None
+        if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
+            _proxy_error(msg.get("id") if isinstance(msg, dict) else None, -32600,
+                         "Invalid JSON-RPC request")
+            continue
+
+        method = msg.get("method")
         if isinstance(msg, dict) and method in {"tools/call", "tool/call", "call_tool"}:
             params = msg.get("params") or {}
+            if not isinstance(params, dict):
+                _proxy_error(msg.get("id"), -32602, "Invalid params: expected an object")
+                continue
             tool = params.get("name") or params.get("tool")
             tool_args = params.get("arguments") or params.get("args") or {}
+            if not isinstance(tool, str) or not tool:
+                _proxy_error(msg.get("id"), -32602, "Invalid params: tool name is required")
+                continue
+            if not isinstance(tool_args, dict):
+                _proxy_error(msg.get("id"), -32602, "Invalid params: arguments must be an object")
+                continue
             actor = (msg.get("meta") or {}).get("actor") if isinstance(msg.get("meta"), dict) else None
-            decision = evaluate(policy, tool or "", tool_args if isinstance(tool_args, dict) else {}, actor=actor, context={"method": method})
-            receipt = make_receipt(decision, tool or "", tool_args if isinstance(tool_args, dict) else {}, actor=actor, context={"method": method})
+            decision = evaluate(policy, tool, tool_args, actor=actor, context={"method": method})
+            receipt = make_receipt(decision, tool, tool_args, actor=actor, context={"method": method})
             if args.receipts:
                 with open(args.receipts, "a", encoding="utf-8") as f:
                     f.write(json.dumps(receipt, ensure_ascii=False) + "\n")

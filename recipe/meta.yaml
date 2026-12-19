@@ -1,0 +1,46 @@
+{% set name = "cain42-mcpgate-core" %}
+{% set version = "0.2.0rc1" %}
+
+package:
+  name: {{ name|lower }}
+  version: {{ version }}
+
+source:
+  url: https://github.com/cainstudio/cain42-mcpgate-core/archive/refs/tags/v0.2.0-rc1.tar.gz
+
+build:
+  noarch: python
+  number: 0
+  script: {{ PYTHON }} -m pip install . --no-deps --ignore-installed -vv
+  entry_points:
+    - mcpgate = mcpgate.cli:main
+
+requirements:
+  host:
+    - python >=3.10
+    - pip
+    - setuptools >=68
+    - wheel
+  run:
+    - python >=3.10
+
+test:
+  imports:
+    - mcpgate
+  commands:
+    - mcpgate --version
+    - mcpgate validate --policy ${RECIPE_DIR}/../policies/examples/default-deny.json
+
+about:
+  home: https://github.com/cainstudio/cain42-mcpgate-core
+  summary: Default-deny policy enforcement for AI agent tool calls
+  description: |
+    CAIN-42 MCPGate Core evaluates structured tool requests against ordered
+    policies and emits decision receipts.
+  license: Apache-2.0
+  license_file: LICENSE
+  license_family: Apache
+
+extra:
+  recipe-maintainers:
+    - cainstudio

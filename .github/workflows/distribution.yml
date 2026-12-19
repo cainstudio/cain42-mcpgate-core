@@ -1,0 +1,142 @@
+name: Distribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing published GitHub Release tag, for example v0.1.0
+        required: true
+        type: string
+      publish:
+        description: Publish to configured Anaconda.org and Cloudsmith destinations
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  build:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.release_tag }}
+          fetch-depth: 0
+      - uses: actions/setup-python@82c7e631bb3cdc910f68e0081d67478d79c6982d
+        with:
+          python-version: "3.12"
+      - id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
+          expected_tag="$(python -c 'import tomllib; v=tomllib.load(open("pyproject.toml","rb"))["project"]["version"]; print("v" + v.replace("rc", "-rc", 1))')"
+          test "${{ inputs.release_tag }}" = "$expected_tag"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - run: python -m pip install --upgrade pip build twine pytest
+      - run: PYTHONPATH=src pytest -q
+      - run: python -m build --sdist --wheel --outdir dist
+      - run: python -m twine check dist/*
+      - uses: conda-incubator/setup-miniconda@8352349714967d9e42d1c7f1ae6c2efb56d98f0
+        with:
+          auto-update-conda: true
+          activate-environment: build
+          python-version: "3.12"
+          channels: conda-forge
+      - shell: bash
+        run: |
+          set -euo pipefail
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate build
+          conda install -y conda-build
+          conda build recipe --output-folder conda-artifacts
+      - run: sha256sum dist/* > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distributions
+          path: |
+            dist/*
+            conda-artifacts/
+            SHA256SUMS.txt
+
+  github:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: artifacts
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "${{ inputs.release_tag }}" artifacts/dist/* artifacts/SHA256SUMS.txt --clobber=false
+
+  anaconda:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: artifacts
+      - name: Require Anaconda destination
+        env:
+          CHANNEL: ${{ vars.ANACONDA_ORG_CHANNEL }}
+          TOKEN: ${{ secrets.ANACONDA_ORG_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CHANNEL" || { echo "::error::ANACONDA_ORG_CHANNEL is not configured"; exit 1; }
+          test -n "$TOKEN" || { echo "::error::ANACONDA_ORG_TOKEN is not configured"; exit 1; }
+      - uses: anaconda/actions/upload-package@v0.3.1
+        with:
+          token: ${{ secrets.ANACONDA_ORG_TOKEN }}
+          channel: ${{ vars.ANACONDA_ORG_CHANNEL }}
+          packages: artifacts/conda-artifacts/noarch/*.conda
+      - uses: anaconda/actions/upload-package@v0.3.1
+        with:
+          token: ${{ secrets.ANACONDA_ORG_TOKEN }}
+          channel: ${{ vars.ANACONDA_ORG_CHANNEL }}
+          packages: artifacts/dist/*.whl
+
+  cloudsmith:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: artifacts
+      - name: Require Cloudsmith destination
+        env:
+          ORG: ${{ vars.CLOUDSMITH_ORG }}
+          REPOSITORY: ${{ vars.CLOUDSMITH_REPOSITORY }}
+          SERVICE: ${{ vars.CLOUDSMITH_SERVICE_SLUG }}
+        run: |
+          set -euo pipefail
+          test -n "$ORG" || { echo "::error::CLOUDSMITH_ORG is not configured"; exit 1; }
+          test -n "$REPOSITORY" || { echo "::error::CLOUDSMITH_REPOSITORY is not configured"; exit 1; }
+          test -n "$SERVICE" || { echo "::error::CLOUDSMITH_SERVICE_SLUG is not configured"; exit 1; }
+      - uses: cloudsmith-io/cloudsmith-cli-action@v3
+        with:
+          oidc-namespace: ${{ vars.CLOUDSMITH_ORG }}
+          oidc-service-slug: ${{ vars.CLOUDSMITH_SERVICE_SLUG }}
+          verify-auth: "true"
+      - env:
+          CLOUDSMITH_ORG: ${{ vars.CLOUDSMITH_ORG }}
+          CLOUDSMITH_REPOSITORY: ${{ vars.CLOUDSMITH_REPOSITORY }}
+        run: cloudsmith push python "$CLOUDSMITH_ORG/$CLOUDSMITH_REPOSITORY" artifacts/dist/*

@@ -40,6 +40,20 @@ def test_cli_proxy_allows_allowed_tool_call():
     assert out["method"] == "tools/call"
 
 
+def test_cli_proxy_rejects_malformed_json_without_passthrough():
+    p = run("proxy", "--policy", str(ROOT/"policies/examples/default-deny.json"), inp='{"jsonrpc":\n')
+    out = json.loads(p.stdout.strip())
+    assert out["error"]["code"] == -32700
+
+
+def test_cli_proxy_rejects_non_object_arguments():
+    msg = {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+           "params": {"name": "read_file", "arguments": ["not-an-object"]}}
+    p = run("proxy", "--policy", str(ROOT/"policies/examples/default-deny.json"), inp=json.dumps(msg) + "\n")
+    out = json.loads(p.stdout.strip())
+    assert out["error"]["code"] == -32602
+
+
 def test_cli_demo_has_two_denials_and_one_allow(tmp_path):
     p = run("demo", "--policy", str(ROOT/"policies/examples/default-deny.json"),
             "--receipts", str(tmp_path/"receipts.jsonl"))
@@ -59,4 +73,4 @@ def test_cli_validate_policy():
 def test_cli_version():
     p = run("--version")
     assert p.returncode == 0
-    assert p.stdout.strip() == "mcpgate 0.1.0"
+    assert p.stdout.strip() == "mcpgate 0.2.0rc1"
