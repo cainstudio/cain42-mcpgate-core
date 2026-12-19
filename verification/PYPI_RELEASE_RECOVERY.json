@@ -33,6 +33,8 @@
   },
   "local_acceptance": {
     "source": "immutable v0.1.0 tag",
+    "tag_test_suite": "19 passed",
+    "current_main_test_suite": "22 passed",
     "build": "PASS",
     "twine_check": "PASS",
     "clean_wheel_install": "PASS",

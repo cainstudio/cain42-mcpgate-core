@@ -65,7 +65,8 @@ The existing workflow fix remains present: installed CLI verification uses
 
 The exact `v0.1.0` source was archived and built outside the working tree.
 
-- Test suite: `22 passed`
+- Current `main` test suite: `22 passed`
+- Immutable `v0.1.0` source test suite: `19 passed`
 - `python -m build --sdist --wheel`: passed
 - `python -m twine check dist/*`: passed
 - Clean wheel installation: passed

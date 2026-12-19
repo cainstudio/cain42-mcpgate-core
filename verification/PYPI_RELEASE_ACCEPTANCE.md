@@ -14,7 +14,8 @@ PyPI project remains unpublished, so this is not a production release.
 | Failure root cause identified | PASS | Run `50488490318`, `Verify release tag` |
 | First failure was packaging | FAIL | It was malformed manual-dispatch input |
 | Immutable `v0.1.0` preserved | PASS | Commit `810f1bfe1966bd1199f985aa80210a163393d97b` |
-| Full test suite | PASS | `22 passed` |
+| Current `main` test suite | PASS | `22 passed` |
+| Immutable `v0.1.0` source test suite | PASS | `19 passed` |
 | Wheel and sdist build | PASS | Exact `v0.1.0` tag source |
 | Twine metadata check | PASS | Both artifacts passed |
 | Clean wheel install | PASS | Temporary virtual environment |
