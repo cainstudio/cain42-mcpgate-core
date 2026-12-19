@@ -35,10 +35,15 @@ PYTHONPATH=src .venv-sdk/bin/pytest -q
 
 python3 -m py_compile src/mcpgate/*.py tests/test_approval_gateway.py tests/test_sdk_interop.py
 git diff --check
+.venv-sdk/bin/python -m pip wheel . --no-deps -w /tmp/mcpgate-slice4-wheel
 ```
 
 The one core skip is the existing optional-MCP-SDK skip. The SDK-enabled run
-uses the declared `mcp==2.4.0` extra.
+uses the declared `mcp==2.4.0` extra. The wheel build succeeded and produced
+`cain42_mcpgate_core-0.2.0rc1-py3-none-any.whl` with SHA-256
+`6a1759459a6dbdf08c3336d7171a461b49c483e95c067726d079969268d65466`.
+`python3 -m build` was unavailable because the `build` module is not installed;
+the equivalent pip wheel build was used.
 
 ## Evidence
 
@@ -59,6 +64,8 @@ uses the declared `mcp==2.4.0` extra.
   - stdio enforcement and completion handling.
 - `src/mcpgate/http_gateway.py`
   - HTTP enforcement, approval administration methods, and completion receipts.
+
+Implementation commit: `2ade4e0`.
 
 ## Limitations
 
