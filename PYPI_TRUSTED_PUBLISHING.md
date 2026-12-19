@@ -12,7 +12,7 @@ MCPGate uses PyPI Trusted Publishing through GitHub Actions OIDC. The workflow d
 | GitHub repository | `cain42-mcpgate-core` |
 | Workflow file | `.github/workflows/release.yml` |
 | GitHub environment | `pypi` |
-| Production publish trigger | Final version tag such as `v0.1.0` |
+| Production publish trigger | Final version tag such as `v0.1.0`, or manual dispatch naming that existing tag |
 | Prerelease behavior | Tags containing `-` are rejected by the publish jobs |
 
 The repository tag `v0.1.0-rc1` remains unchanged. PyPI currently returns HTTP 404 for this distribution, so the project is not registered there yet.
@@ -45,6 +45,7 @@ For a new project, PyPI's pending publisher registration is the supported way to
 * The build and test job has only `contents: read`.
 * Only the dedicated `publish` job has `id-token: write`.
 * Publishing is not available to pull requests, branches, prerelease tags, or reusable workflows.
+* Manual dispatch accepts an explicit final tag, checks out that immutable tag, and verifies its version and ancestry before building.
 * The publish job receives only validated artifacts from the build job.
 * Third-party actions are pinned to immutable commit SHAs.
 * No `PYPI_API_TOKEN`, username, password, or OIDC token is written to logs or files.
@@ -60,7 +61,8 @@ The workflow can be syntax- and locally-validated, but OIDC authorization cannot
   character-for-character with owner `cainstudio`, repository `cain42-mcpgate-core`,
   workflow `release.yml`, and environment `pypi`.
 * **The publish job is skipped:** only a final tag such as `v0.1.0` is eligible.
-  Tags containing `-`, branches, and pull requests are intentionally excluded.
+  Tags containing `-`, branches, and pull requests are intentionally excluded. For
+  the already-existing `v0.1.0`, use **Run workflow** and enter `v0.1.0`.
 * **The environment waits for approval:** approve the existing `pypi` environment
   deployment in GitHub; do not bypass or replace its protection rules.
 * **Version mismatch:** the tag without its leading `v` must equal
