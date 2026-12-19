@@ -5,8 +5,8 @@ Verified 2026-12-19 from the public Git repository.
 ## Branches and ancestry
 
 - `main`: `52340f2b3f27c3fd559d33f9b02358739ab6845d`
-- `evolution/mcp-gateway`: `9c1d26f` (public product documentation and
-  evidence reconciliation; approval implementation remains in `813025b`)
+- `evolution/mcp-gateway`: `0373683` (final source-of-truth documentation;
+  approval implementation remains in `813025b`)
 - The evolution branch is a fast-forward descendant of `main`, nine commits
   ahead. The previous implementation milestone is
   `813025b854214319d9a930fe477593019e5256ef`.

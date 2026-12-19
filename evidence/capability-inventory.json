@@ -9,7 +9,8 @@
   "current_state": {
     "branch": "evolution/mcp-gateway",
     "implementation_status": "Evolution Slice 4 approval enforcement verified; no stable release claim",
-    "slice_4_implementation_commit": "813025b"
+    "slice_4_implementation_commit": "813025b",
+    "slice_5_documentation_commit": "0373683"
   },
   "verification": [
     {
