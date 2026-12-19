@@ -1,0 +1,36 @@
+name: MCPGate policy validation
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - name: Install MCPGate
+        run: python3 -m pip install --no-deps .
+      - name: Validate default-deny policy
+        run: mcpgate validate --policy policies/examples/default-deny.json
+      - name: Run deterministic demo
+        run: mcpgate demo --policy policies/examples/default-deny.json --receipts mcpgate-receipts.jsonl
+      - name: Upload decision receipts
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4
+        with:
+          name: mcpgate-decision-receipts
+          path: mcpgate-receipts.jsonl
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## MCPGate policy validation"
+            echo ""
+            echo "Default-deny policy validation and synthetic three-request demo completed."
+            echo "No agent actions were executed."
+          } >> "$GITHUB_STEP_SUMMARY"

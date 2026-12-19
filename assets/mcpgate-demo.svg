@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">MCPGate deterministic demo output</title>
+  <desc id="desc">Terminal-style output with one allowed read and two denied requests.</desc>
+  <rect width="1200" height="520" rx="16" fill="#0b1020"/>
+  <circle cx="30" cy="30" r="8" fill="#ef4444"/><circle cx="55" cy="30" r="8" fill="#f59e0b"/><circle cx="80" cy="30" r="8" fill="#22c55e"/>
+  <g font-family="monospace" font-size="22">
+    <text x="38" y="85" fill="#9ca3af">$ mcpgate demo --receipts demo-receipts.jsonl</text>
+    <text x="38" y="140" fill="#f9fafb">REQUEST 001  READ PROJECT STATUS</text><text x="760" y="140" fill="#22c55e">ALLOWED</text>
+    <text x="38" y="205" fill="#f9fafb">REQUEST 002  SIMULATED DESTRUCTIVE SHELL OPERATION</text><text x="760" y="205" fill="#ef4444">DENIED</text>
+    <text x="38" y="270" fill="#f9fafb">REQUEST 003  SIMULATED SECRET ACCESS</text><text x="760" y="270" fill="#ef4444">DENIED</text>
+    <text x="38" y="360" fill="#d1d5db">3 decisions written as JSONL receipts</text>
+    <text x="38" y="405" fill="#d1d5db">No shell command executed. No secret file opened.</text>
+    <text x="38" y="465" fill="#ef4444">DEFAULT DENY → INSPECTABLE DECISION → EVIDENCE</text>
+  </g>
+</svg>

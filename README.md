@@ -1,34 +1,38 @@
-# CAIN-42 MCPGate Core (Open Core)
+# MCPGate
 
-**Default-deny policy enforcement for AI agent tool calls.**
+**A deny-by-default policy gate for AI agent tool calls.**
 
-MCPGate Core is a small, local-first gate that sits in front of agent/MCP tool calls and answers one question before execution:
+Control what your agent can execute. Inspect every decision. Keep an evidence trail.
 
-> **Is this tool call allowed?**
+![MCPGate decision flow](assets/mcpgate-architecture.svg)
 
-It evaluates each call against a policy and returns `allow`, `deny`, or `require_approval` — with a machine-readable decision receipt you can log and audit.
-
-This is **Open Core #1** in the CAIN-42 open-core series by FIRME AI CORPORATION.
-
-## Why this exists
-
-AI agents can call real tools (shell, files, GitHub, Slack, databases, payments). Most setups still allow too much by default. MCPGate Core gives you a simple, testable **deny-by-default** boundary:
-
-- block dangerous tool calls before they run
-- require human approval for risky actions
-- keep a local audit trail of decisions
-- version-control your agent permissions as policy files
-
-## 60-second quickstart
+## 30-second quickstart
 
 ```bash
-git clone https://github.com/cainstudio/cain42-mcpgate-core.git
-cd cain42-mcpgate-core
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e .
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install -e .
+mcpgate demo --receipts demo-receipts.jsonl
 ```
 
-Evaluate a tool call:
+The demo evaluates three synthetic requests:
+
+```text
+REQUEST 001  READ PROJECT STATUS
+VERDICT: ALLOWED
+
+REQUEST 002  SIMULATED DESTRUCTIVE SHELL OPERATION
+VERDICT: DENIED
+
+REQUEST 003  SIMULATED SECRET ACCESS
+VERDICT: DENIED
+```
+
+No destructive command runs and no secret file is opened. Each decision writes a JSONL receipt.
+
+## What MCPGate does
+
+MCPGate evaluates a tool name and structured arguments against an ordered policy before the configured proxy forwards the request. It returns `allow`, `deny`, or `require_approval`, with a rule ID and reason. If no rule matches, the policy default applies; `deny` is recommended.
 
 ```bash
 mcpgate check \
@@ -37,118 +41,52 @@ mcpgate check \
   --args '{"path":"/workspace/README.md"}'
 ```
 
-Output (example):
+Exit codes are `0=allow`, `2=deny`, and `3=require_approval`.
 
-```json
-{
-  "decision": "allow",
-  "tool": "read_file",
-  "rule_id": "allow-read-workspace",
-  "reason": "Reading files inside /workspace is allowed",
-  "policy_name": "default-deny",
-  "policy_source": "policies/examples/default-deny.json",
-  "timestamp": "2026-12-19T00:00:00+00:00",
-  "request_sha256": "..."
-}
-```
-
-Deny a dangerous call:
+## Policy validation
 
 ```bash
-mcpgate check \
+mcpgate validate --policy policies/examples/default-deny.json
+```
+
+Policies use ordered rules with glob tool names and argument conditions. See [`docs/policy-spec.md`](docs/policy-spec.md).
+
+## MCP-style proxy
+
+```bash
+cat examples/messages.jsonl | mcpgate proxy \
   --policy policies/examples/default-deny.json \
-  --tool shell \
-  --args '{"command":"rm -rf /"}'
+  --receipts decisions.jsonl
 ```
 
-Exit codes: `0=allow`, `2=deny`, `3=require_approval`.
+This is a minimal newline-delimited JSON-RPC filter for `tools/call` messages, not a complete MCP server or transport implementation. Only calls routed through this proxy are evaluated.
 
-## Policy format (v1)
+## Integrations
 
-Policies are JSON (YAML also supported with `pip install cain42-mcpgate-core[yaml]`).
-
-```json
-{
-  "version": "1",
-  "name": "default-deny",
-  "default": "deny",
-  "rules": [
-    {
-      "id": "allow-read-workspace",
-      "tool": "read_file",
-      "action": "allow",
-      "when": { "args.path": { "starts_with": "/workspace/" } },
-      "reason": "Reading files inside /workspace is allowed"
-    },
-    {
-      "id": "deny-shell",
-      "tool": "shell*",
-      "action": "deny",
-      "reason": "Shell execution is denied by default"
-    }
-  ]
-}
-```
-
-### Rule matching
-- Rules are evaluated **top to bottom**; first match wins.
-- `tool` supports glob patterns (`*`, `git_*`, etc.).
-- `when` matches dotted fields like `args.path`, `args.command`.
-- Supported condition operators: `equals`, `not_equals`, `in`, `not_in`, `starts_with`, `ends_with`, `contains`, `matches` (glob), `exists`.
-- If no rule matches, `default` is used (`deny` recommended).
-
-See [`docs/policy-spec.md`](docs/policy-spec.md).
-
-## Stdio JSON-RPC proxy filter (MCP-style)
-
-MCPGate Core can filter newline-delimited JSON-RPC messages from stdin. `tools/call` requests are evaluated; denied calls return a JSON-RPC error (and are not forwarded).
-
-```bash
-cat messages.jsonl | mcpgate proxy --policy policies/examples/default-deny.json
-```
-
-Example blocked response:
-
-```json
-{"jsonrpc":"2.0","id":1,"error":{"code":-32001,"message":"MCPGate deny: Shell execution is denied by default","data":{...decision...}}}
-```
-
-This is a minimal local filter (not a full MCP transport). Use it as a building block in your agent/tooling pipeline.
+Copyable stdio configuration examples are provided for Claude Desktop and Cursor in [`examples/`](examples/). LangGraph, LangChain, and OpenAI SDK adapters are not implemented in this release candidate.
 
 ## Decision receipts
 
-Add `--receipts decisions.jsonl` to append JSONL audit records:
+Receipts include the request, actor/context fields when supplied, policy decision, matched rule, timestamp, request SHA-256, and receipt SHA-256. Local JSONL is auditable but is not immutable storage or external attestation.
 
-```bash
-mcpgate check --policy policies/examples/default-deny.json --tool http_request --args '{"url":"https://example.com"}' --receipts decisions.jsonl --full
-```
+## Security limits
 
-Each receipt includes the decision, original request, timestamp, request hash, and receipt hash.
+MCPGate does not protect a tool server that bypasses the proxy, a compromised host/runtime, prompt injection outside the intercepted boundary, or data leakage through an allowed operation. Read [`docs/threat-model.md`](docs/threat-model.md) before production use.
 
-## What’s in this repo
+## GitHub Actions
 
-- `src/mcpgate/` — policy engine, evaluator, CLI
-- `policies/examples/` — safe default policies
-- `docs/policy-spec.md` — policy schema/spec
-- `docs/threat-model.md` — what this protects / does not protect
-- `tests/` — automated tests
+The candidate workflow at [`.github/workflows/mcpgate-policy.yml`](.github/workflows/mcpgate-policy.yml) validates the policy, runs the synthetic demo, uploads receipts, and requests only `contents: read`. It does not execute agent actions or modify pull requests.
 
-## Open core boundary
+## Status and license
 
-**Open (this repo):** local policy engine, CLI, JSON-RPC filter, policy schema, examples, receipts format.  
-**Commercial/hosted (separate):** managed control plane, org RBAC/SSO, approval workflows UI, fleet telemetry, managed signing/keys, hosted evidence/compliance exports.
+This is an open-core preview release candidate. The local candidate is not published to PyPI. The repository license is Apache-2.0; commercial hosted control planes, enterprise RBAC/SSO, managed approvals, fleet telemetry, managed keys, and hosted evidence exports are outside this repository.
 
-## Status & safety
+## Documentation
 
-- Status: **v0.1.0 open-core preview**
-- This is a security control aid, not a guarantee of safety.
-- Default to `deny`. Test policies before production use.
-- No AGI claims. No third-party certification claimed.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: see [SECURITY.md](SECURITY.md).
-
-## License
-
-Apache-2.0 © 2026 FIRME AI CORPORATION. See [LICENSE](LICENSE).
+- [Installation](MCPGATE_INSTALLATION.md)
+- [Demo](MCPGATE_DEMO.md)
+- [Integrations](MCPGATE_INTEGRATIONS.md)
+- [Threat model](MCPGATE_THREAT_MODEL.md)
+- [Policy specification](docs/policy-spec.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security](SECURITY.md)

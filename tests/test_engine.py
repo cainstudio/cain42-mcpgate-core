@@ -20,6 +20,13 @@ def test_allow_rule_matches():
     assert d.rule_id == "r1"
 
 
+def test_protected_environment_is_denied_before_workspace_allow():
+    policy = Policy.load("policies/examples/default-deny.json")
+    d = evaluate(policy, "read_file", {"path": "/workspace/.env"})
+    assert d.decision == "deny"
+    assert d.rule_id == "deny-protected-environment"
+
+
 def test_require_approval_rule():
     policy = Policy.from_dict({
         "version":"1","name":"t","default":"deny",

@@ -38,3 +38,19 @@ def test_cli_proxy_allows_allowed_tool_call():
     assert p.returncode == 0
     out = json.loads(p.stdout.strip())
     assert out["method"] == "tools/call"
+
+
+def test_cli_demo_has_two_denials_and_one_allow(tmp_path):
+    p = run("demo", "--policy", str(ROOT/"policies/examples/default-deny.json"),
+            "--receipts", str(tmp_path/"receipts.jsonl"))
+    assert p.returncode == 0
+    assert "REQUEST 001" in p.stdout
+    assert "VERDICT: ALLOWED" in p.stdout
+    assert p.stdout.count("VERDICT: DENIED") == 2
+    assert len((tmp_path/"receipts.jsonl").read_text().splitlines()) == 3
+
+
+def test_cli_validate_policy():
+    p = run("validate", "--policy", str(ROOT/"policies/examples/default-deny.json"))
+    assert p.returncode == 0
+    assert json.loads(p.stdout)["valid"] is True

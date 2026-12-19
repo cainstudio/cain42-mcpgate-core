@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .engine import evaluate, make_receipt
+from .demo import run_demo
 from .policy import Policy
 
 EXIT = {"allow": 0, "deny": 2, "require_approval": 3}
@@ -107,6 +108,19 @@ def cmd_proxy(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_validate(args: argparse.Namespace) -> int:
+    policy = Policy.load(args.policy)
+    print(json.dumps({"valid": True, "name": policy.name, "version": policy.version,
+                      "default": policy.default, "rules": len(policy.rules),
+                      "source": policy.source}, indent=2))
+    return 0
+
+
+def cmd_demo(args: argparse.Namespace) -> int:
+    receipts = run_demo(args.policy, receipts_path=args.receipts, stream=sys.stdout)
+    return 0 if all(item["decision"]["decision"] in {"allow", "deny"} for item in receipts) else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mcpgate", description="CAIN-42 MCPGate Core: default-deny policy enforcement for agent tool calls.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -126,6 +140,15 @@ def build_parser() -> argparse.ArgumentParser:
     px.add_argument("--policy", required=True, help="Path to policy file (.json or .yaml)")
     px.add_argument("--receipts", help="Append JSONL decision receipts to this file")
     px.set_defaults(func=cmd_proxy)
+
+    v = sub.add_parser("validate", help="Validate and summarize a policy")
+    v.add_argument("--policy", required=True, help="Path to policy file (.json or .yaml)")
+    v.set_defaults(func=cmd_validate)
+
+    d = sub.add_parser("demo", help="Run the deterministic three-request safe demonstration")
+    d.add_argument("--policy", default="policies/examples/default-deny.json")
+    d.add_argument("--receipts", help="Write demo receipts as JSONL")
+    d.set_defaults(func=cmd_demo)
 
     return p
 

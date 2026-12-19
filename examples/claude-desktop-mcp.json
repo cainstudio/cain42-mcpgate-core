@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "mcpgate-proxy": {
+      "command": "python3",
+      "args": [
+        "-m",
+        "mcpgate",
+        "proxy",
+        "--policy",
+        "/absolute/path/to/policies/examples/default-deny.json"
+      ]
+    }
+  }
+}

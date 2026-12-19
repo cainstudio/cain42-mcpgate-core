@@ -4,6 +4,15 @@
   "default": "deny",
   "rules": [
     {
+      "id": "deny-protected-environment",
+      "tool": "read_file",
+      "action": "deny",
+      "when": {
+        "args.path": {"matches": "*/.env*"}
+      },
+      "reason": "Protected environment files are denied"
+    },
+    {
       "id": "allow-read-workspace",
       "tool": "read_file",
       "action": "allow",
