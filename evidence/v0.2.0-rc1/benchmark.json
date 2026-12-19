@@ -1,0 +1,9 @@
+{
+  "command": "10,000 in-process policy evaluations using one read_* allow rule",
+  "iterations": 10000,
+  "python": "3.14.4",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "median_us": 19.364,
+  "p95_us": 25.595,
+  "p99_us": 29.091
+}

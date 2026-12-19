@@ -1,0 +1,8 @@
+Repository: cainstudio/cain42-mcpgate-core
+Baseline commit: d71ddd8278d2fc71e75c153e7ad7237eda4a475e
+Source commit: 305fc47258568cfd913f51800684cfd5a9d39243
+Python: 3.14.4
+Build backend: setuptools.build_meta
+Build tools: build, wheel, twine
+Artifact version: 0.2.0rc1
+Existing stable release preserved: v0.1.0 -> 810f1bfe1966bd1199f985aa80210a163393d97b

@@ -1,0 +1,2 @@
+99bfb4cc2c12f49efc56ae0ca5770e4bc25847d6493e81a23f310ef3f06d1dd9  cain42_mcpgate_core-0.2.0rc1-py3-none-any.whl
+6ab374d49d1e37c404347199bc70b385582a8df0169db9b634eab3cbbd662535  cain42_mcpgate_core-0.2.0rc1.tar.gz

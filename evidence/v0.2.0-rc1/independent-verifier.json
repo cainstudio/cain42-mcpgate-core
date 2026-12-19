@@ -1,0 +1,7 @@
+{
+  "command": "python3 verification/verify_receipts.py /tmp/mcpgate-final-receipts.jsonl",
+  "valid": 3,
+  "invalid": 0,
+  "exit_code": 0,
+  "imports_mcpgate_runtime": false
+}

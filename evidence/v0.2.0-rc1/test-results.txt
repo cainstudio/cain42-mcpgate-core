@@ -1,0 +1,16 @@
+Command:
+  PYTHONPATH=src /tmp/mcpgate-audit-venv/bin/pytest -q
+
+Result:
+  34 passed in 1.07s
+
+Build and metadata validation:
+  python -m build --sdist --wheel --outdir /tmp/mcpgate-final-dist
+  python -m twine check /tmp/mcpgate-final-dist/*
+  wheel: PASSED
+  sdist: PASSED
+
+Available configured checks:
+  No repository lint or type-check command is configured.
+  yamllint unavailable in the validation environment.
+  pip-audit unavailable in the validation environment.
