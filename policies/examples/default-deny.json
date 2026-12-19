@@ -1,0 +1,28 @@
+{
+  "version": "1",
+  "name": "default-deny",
+  "default": "deny",
+  "rules": [
+    {
+      "id": "allow-read-workspace",
+      "tool": "read_file",
+      "action": "allow",
+      "when": {
+        "args.path": {"starts_with": "/workspace/"}
+      },
+      "reason": "Reading files inside /workspace is allowed"
+    },
+    {
+      "id": "deny-shell",
+      "tool": "shell*",
+      "action": "deny",
+      "reason": "Shell execution is denied by default"
+    },
+    {
+      "id": "require-approval-network",
+      "tool": "http_request",
+      "action": "require_approval",
+      "reason": "Outbound network requests require human approval"
+    }
+  ]
+}

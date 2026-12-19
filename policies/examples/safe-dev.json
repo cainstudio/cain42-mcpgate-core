@@ -1,0 +1,14 @@
+{
+  "version": "1",
+  "name": "safe-dev",
+  "default": "deny",
+  "rules": [
+    {"id":"allow-read","tool":"read_*","action":"allow","reason":"Read-only tools allowed"},
+    {"id":"allow-list","tool":"list_*","action":"allow","reason":"Listing tools allowed"},
+    {"id":"allow-search","tool":"search_*","action":"allow","reason":"Search tools allowed"},
+    {"id":"approve-write","tool":"write_*","action":"require_approval","reason":"Writes require approval"},
+    {"id":"approve-git-push","tool":"git_push","action":"require_approval","reason":"Pushing requires approval"},
+    {"id":"deny-secrets","tool":"*","action":"deny","when":{"args.path":{"contains":".env"}},"reason":"Access to .env files denied"},
+    {"id":"deny-shell-rm","tool":"shell","action":"deny","when":{"args.command":{"contains":"rm -rf"}},"reason":"Destructive shell command denied"}
+  ]
+}
