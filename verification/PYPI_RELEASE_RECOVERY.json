@@ -1,0 +1,60 @@
+{
+  "report": "PyPI release failure forensics and recovery",
+  "package": "cain42-mcpgate-core",
+  "version": "0.1.0",
+  "production_tag": "v0.1.0",
+  "failure": {
+    "run_id": 50488490318,
+    "run_url": "https://github.com/cainstudio/cain42-mcpgate-core/actions/runs/50488490318",
+    "workflow": ".github/workflows/release.yml",
+    "event": "workflow_dispatch",
+    "source_sha": "e1e55a9bca3cd7c60685f2319400480448ab202f",
+    "build_job_id": 155785738787,
+    "publish_job_id": 155785804926,
+    "first_failed_step": "Verify release tag",
+    "exit_code": 1,
+    "input_observed": "release_tag: v0.1.0\n3. Click the green Run workflow bu",
+    "error": "Invalid final release tag",
+    "publish_conclusion": "skipped",
+    "oidc_attempted": false
+  },
+  "immutable_release": {
+    "v0.1.0": "810f1bfe1966bd1199f985aa80210a163393d97b",
+    "v0.1.0-rc1": "4dd12afc8637643c3c102c5830c62c17a2787e4a"
+  },
+  "repair": {
+    "description": "Added regression coverage for malformed workflow_dispatch input; no package or tag changes.",
+    "commit": "724d9aa9e61ba18f88121d58befb3fa5005495d1",
+    "pushed_to": "main",
+    "tests": {
+      "command": "PYTHONPATH=src pytest -q",
+      "result": "22 passed"
+    }
+  },
+  "local_acceptance": {
+    "source": "immutable v0.1.0 tag",
+    "build": "PASS",
+    "twine_check": "PASS",
+    "clean_wheel_install": "PASS",
+    "cli_version": "mcpgate 0.1.0",
+    "allow": "PASS",
+    "explicit_deny": "PASS",
+    "default_deny": "PASS",
+    "malformed_request_rejected": "PASS",
+    "jsonl_receipts": "PASS",
+    "artifact_hashes": {
+      "cain42_mcpgate_core-0.1.0-py3-none-any.whl": "5e6a698e319f410ab281e09455cb7a6ac3efee178a6a5fb041d91d6fc33d57ec",
+      "cain42_mcpgate_core-0.1.0.tar.gz": "590844f22c4bba33d494cf587aa1911a6dfdb84adc53322c8e38fc9ec4f81b4c"
+    }
+  },
+  "publication": {
+    "pypi_project_api_status": 404,
+    "pypi_version_api_status": 404,
+    "published": false,
+    "oidc": "NOT_ATTEMPTED",
+    "provenance": "UNAVAILABLE",
+    "next_required_action": "Repository administrator dispatches release.yml from main with release_tag exactly v0.1.0 and approves pypi environment if required."
+  },
+  "verdict": "REPAIRED_BUILD_NOT_PUBLISHED"
+}
+
