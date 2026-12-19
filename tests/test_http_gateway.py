@@ -5,12 +5,23 @@ import pathlib
 import sys
 import threading
 
+import pytest
+
 from mcpgate.access import Principal
 from mcpgate.http_gateway import StreamableHTTPGateway
 from mcpgate.identity import StaticBearerAuthenticator
 from mcpgate.policy import Policy
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def test_streamable_http_rejects_non_loopback_bind():
+    with pytest.raises(ValueError, match="insecure remote HTTP bind refused"):
+        StreamableHTTPGateway(
+            Policy.from_dict({"name": "http-test", "default": "deny", "rules": []}),
+            [],
+            host="0.0.0.0",
+        )
 
 
 def _request(port, method, payload=None, *, token=None, session=None):

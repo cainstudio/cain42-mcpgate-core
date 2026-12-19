@@ -120,6 +120,9 @@ This local static bearer adapter is a trusted development boundary, not
 OAuth/OIDC or a production identity provider. HTTP clients initialize at
 `/mcp`, receive a session identifier for supported protocol versions, and must
 present authenticated credentials and the correct session thereafter.
+The listener refuses non-loopback binds because this development adapter does
+not provide TLS; expose it remotely only through a TLS-terminating reverse
+proxy.
 
 ## Security limitations
 

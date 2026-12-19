@@ -69,3 +69,5 @@ mcpgate http \
 This adapter is not OAuth/OIDC. See
 [authorization](authorization.md), [protocol compatibility](protocol-compatibility.md),
 and [limitations](limitations.md) for the actual security boundary.
+The listener is limited to loopback binds because it does not provide TLS. Use
+a TLS-terminating reverse proxy for remote clients.

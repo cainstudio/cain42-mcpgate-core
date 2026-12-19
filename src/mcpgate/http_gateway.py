@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 import json
 import queue
 import secrets
@@ -143,6 +144,15 @@ class StreamableHTTPGateway:
         approval_store: ApprovalStore | None = None,
         approval_ttl: timedelta = timedelta(minutes=10),
     ):
+        normalized_host = host.strip().strip("[]").lower()
+        try:
+            is_loopback = ipaddress.ip_address(normalized_host).is_loopback
+        except ValueError:
+            is_loopback = normalized_host == "localhost"
+        if not is_loopback:
+            raise ValueError(
+                "insecure remote HTTP bind refused; bind to loopback and use a TLS reverse proxy"
+            )
         self.policy = policy
         self.upstream = upstream
         self.authenticator = authenticator or RejectAllAuthenticator()
