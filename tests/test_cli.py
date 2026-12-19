@@ -54,3 +54,9 @@ def test_cli_validate_policy():
     p = run("validate", "--policy", str(ROOT/"policies/examples/default-deny.json"))
     assert p.returncode == 0
     assert json.loads(p.stdout)["valid"] is True
+
+
+def test_cli_version():
+    p = run("--version")
+    assert p.returncode == 0
+    assert p.stdout.strip() == "mcpgate 0.1.0"

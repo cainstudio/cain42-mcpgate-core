@@ -1,5 +1,8 @@
 # MCPGate Core 0.1.0 Release Candidate
 
+This release candidate targets the proposed `v0.1.0` production release after the
+acceptance matrix, hosted consumer workflow, and human legal/release approvals pass.
+
 ## Included
 
 - Ordered policy rules with `allow`, `deny`, and `require_approval`.

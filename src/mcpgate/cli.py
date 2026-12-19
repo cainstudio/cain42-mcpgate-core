@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .engine import evaluate, make_receipt
 from .demo import run_demo
 from .policy import Policy
@@ -123,6 +124,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mcpgate", description="CAIN-42 MCPGate Core: default-deny policy enforcement for agent tool calls.")
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     c = sub.add_parser("check", help="Evaluate a single tool call against a policy")
