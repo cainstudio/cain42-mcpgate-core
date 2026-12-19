@@ -10,7 +10,7 @@ The current development implementation adds trusted RBAC/ABAC primitives,
 tenant-bound approvals with exact-argument binding and single-use replay
 protection, an offline receipt verifier, fail-closed JSON-RPC validation,
 Conda packaging, and gated Anaconda.org/Cloudsmith publication workflows.
-Local validation currently covers 33 tests and a policy-evaluation benchmark;
+Local validation currently covers 34 tests and a policy-evaluation benchmark;
 see [`evidence/v0.2.0-rc1/`](evidence/v0.2.0-rc1/) for reproducible evidence.
 
 These primitives are not equivalent to a fully integrated production execution
