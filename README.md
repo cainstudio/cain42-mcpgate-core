@@ -1,69 +1,84 @@
-# MCPGate
+# CAIN-42 MCPGate Core
 
-**A deny-by-default policy gate for AI agent tool calls.**
+## Open-Core MCP Execution Gateway
 
-Control what your agent can execute. Inspect every decision. Keep an evidence trail.
+MCPGate Core is a deny-by-default execution gateway for AI agents and MCP
+tools. It evaluates tool requests, blocks unauthorized calls before they reach
+an upstream process, optionally requires a tenant-bound approval, and records
+verifiable decision and execution receipts.
 
-## Latest Development: v0.2.0-rc1
-
-The current development implementation adds trusted RBAC/ABAC primitives,
-tenant-bound approvals with exact-argument binding and single-use replay
-protection, an offline receipt verifier, fail-closed JSON-RPC validation,
-Conda packaging, and gated Anaconda.org/Cloudsmith publication workflows.
-Local validation currently covers 34 tests and a policy-evaluation benchmark;
-see [`evidence/v0.2.0-rc1/`](evidence/v0.2.0-rc1/) for reproducible evidence.
-
-These primitives are not equivalent to a fully integrated production execution
-gateway. The implementation does not yet provide complete MCP Streamable HTTP
-transport, MCP initialization/version negotiation, tool discovery/schema
-routing, OAuth 2.1/OIDC, JWT/JWKS validation, durable multi-node approvals,
-native framework adapters, a connector ecosystem, telemetry exporters,
-production Docker/Kubernetes deployment, or complete downstream execution
-routing.
-
-**AGENT PROPOSES → MCPGATE EVALUATES → POLICY DECIDES → SYSTEM EXECUTES → RECEIPT RECORDS**
-
-![MCPGate decision flow](assets/mcpgate-architecture.svg)
-![MCPGate 20-second demo](assets/mcpgate-demo.gif)
-
-## One-minute quickstart
-
-```bash
-python3 -m venv .venv
-. .venv/bin/activate
-python3 -m pip install git+https://github.com/cainstudio/cain42-mcpgate-core.git@v0.1.0
-mcpgate demo --receipts demo-receipts.jsonl
-```
-
-GitHub Releases are the official public distribution channel. The latest verified release
-is [`v0.1.0`](https://github.com/cainstudio/cain42-mcpgate-core/releases/tag/v0.1.0).
-Alternatively, download the wheel from that release and install it with
-`python3 -m pip install ./cain42_mcpgate_core-0.1.0-py3-none-any.whl`.
-Supported Python versions are 3.10–3.14. Anaconda.org and Cloudsmith
-publication are prepared but are not verified until an authorized maintainer
-configures the destinations and completes clean-environment installation
-tests; see [`docs/distribution.md`](docs/distribution.md).
-
-The demo evaluates three synthetic requests:
+**NO AUTHORIZATION -> NO EXECUTION**
 
 ```text
-REQUEST 001  READ PROJECT STATUS
-VERDICT: ALLOWED
-
-REQUEST 002  SIMULATED DESTRUCTIVE SHELL OPERATION
-VERDICT: DENIED
-
-REQUEST 003  SIMULATED SECRET ACCESS
-VERDICT: DENIED
+AGENT -> MCPGATE -> POLICY -> APPROVAL (WHEN REQUIRED) -> UPSTREAM TOOL -> RECEIPT
 ```
 
-No destructive command runs and no secret file is opened. Each decision writes a JSONL receipt.
+This repository is an open-core development product. It is not a claim of
+production readiness, full MCP conformance, OAuth/OIDC support, or completion
+of an independent security audit.
 
-## What MCPGate does
+## Verified capabilities
 
-MCPGate evaluates a tool name and structured arguments against an ordered policy before the configured proxy forwards the request. It returns `allow`, `deny`, or `require_approval`, with a rule ID and reason. If no rule matches, the policy default applies; `deny` is recommended.
+| Capability | Evidence |
+| --- | --- |
+| Shell-free stdio gateway | [`src/mcpgate/gateway.py`](src/mcpgate/gateway.py), [`tests/test_gateway.py`](tests/test_gateway.py) |
+| Streamable HTTP gateway | [`src/mcpgate/http_gateway.py`](src/mcpgate/http_gateway.py), [`tests/test_http_gateway.py`](tests/test_http_gateway.py) |
+| Official MCP SDK interoperability | [`tests/test_sdk_interop.py`](tests/test_sdk_interop.py), [`evidence/evolution-slice-3.md`](evidence/evolution-slice-3.md) |
+| Default-deny policy evaluation | [`src/mcpgate/engine.py`](src/mcpgate/engine.py), [`src/mcpgate/policy.py`](src/mcpgate/policy.py) |
+| Allow, deny, and require-approval decisions | [`src/mcpgate/policy.py`](src/mcpgate/policy.py) |
+| Tenant-bound approval lifecycle | [`src/mcpgate/approval.py`](src/mcpgate/approval.py), [`tests/test_approval_gateway.py`](tests/test_approval_gateway.py) |
+| Exact-argument and policy-context binding | [`src/mcpgate/approval.py`](src/mcpgate/approval.py) |
+| Single-use, expiration, revocation, and replay protection | [`tests/test_approval_gateway.py`](tests/test_approval_gateway.py) |
+| SQLite restart recovery | [`tests/test_access_approval.py`](tests/test_access_approval.py) |
+| Decision and execution receipts | [`src/mcpgate/engine.py`](src/mcpgate/engine.py), [`docs/receipts.md`](docs/receipts.md) |
+| Offline receipt verification | [`src/mcpgate/verify.py`](src/mcpgate/verify.py), [`tests/test_verify.py`](tests/test_verify.py) |
+
+The current verified evolution milestone is
+[`813025b`](https://github.com/cainstudio/cain42-mcpgate-core/commit/813025b854214319d9a930fe477593019e5256ef).
+
+## Installation
+
+### Stable release
+
+The stable public distribution channel is GitHub Releases. The latest stable
+release is [`v0.1.0`](https://github.com/cainstudio/cain42-mcpgate-core/releases/tag/v0.1.0):
 
 ```bash
+python3 -m pip install \
+  https://github.com/cainstudio/cain42-mcpgate-core/releases/download/v0.1.0/cain42_mcpgate_core-0.1.0-py3-none-any.whl
+```
+
+### Current prerelease
+
+`v0.2.0-rc1` is a published prerelease and must not be treated as stable:
+
+```bash
+python3 -m pip install \
+  https://github.com/cainstudio/cain42-mcpgate-core/releases/download/v0.2.0-rc1/cain42_mcpgate_core-0.2.0rc1-py3-none-any.whl
+```
+
+### Development branch
+
+Use this only for the current evolution implementation:
+
+```bash
+python3 -m pip install \
+  git+https://github.com/cainstudio/cain42-mcpgate-core.git@evolution/mcp-gateway
+```
+
+The optional official SDK test dependency is pinned to `mcp==2.4.0` and
+requires Python 3.11 or newer:
+
+```bash
+python3 -m pip install -e '.[mcp]'
+```
+
+The package itself supports Python 3.10+.
+
+## Quickstart
+
+```bash
+mcpgate demo --receipts demo-receipts.jsonl
 mcpgate check \
   --policy policies/examples/default-deny.json \
   --tool read_file \
@@ -71,85 +86,87 @@ mcpgate check \
 ```
 
 Exit codes are `0=allow`, `2=deny`, and `3=require_approval`.
+See [`docs/quickstart.md`](docs/quickstart.md) and
+[`docs/policy-spec.md`](docs/policy-spec.md).
 
-## Policy validation
+## Gateway operation
 
-```bash
-mcpgate validate --policy policies/examples/default-deny.json
-```
-
-Policies use ordered rules with glob tool names and argument conditions. See [`docs/policy-spec.md`](docs/policy-spec.md).
-
-## GitHub Actions
-
-External repositories can consume the reusable composite action:
-
-```yaml
-- uses: cainstudio/cain42-mcpgate-core@main
-  with:
-    policy: policies/examples/default-deny.json
-    request: '{"tool":"read_file","args":{"path":"/workspace/README.md"}}'
-    receipts: artifacts/mcpgate-receipts.jsonl
-```
-
-The action validates the policy, optionally evaluates one request, writes a receipt,
-publishes only decision metadata to the job summary, and fails closed on evaluation
-errors or `deny`/`require_approval`. See [`action.yml`](action.yml) and
-[`docs/github-action.md`](docs/github-action.md). Pin a reviewed commit in consumer
-workflows rather than tracking `main`.
-
-## MCP-style proxy
+### Stdio
 
 ```bash
-cat examples/messages.jsonl | mcpgate proxy \
+mcpgate gateway \
   --policy policies/examples/default-deny.json \
-  --receipts decisions.jsonl
+  --receipts decisions.jsonl \
+  -- python3 ./your-upstream-server.py
 ```
 
-This is a minimal newline-delimited JSON-RPC filter for `tools/call` messages, not a complete MCP server or transport implementation. Only calls routed through this proxy are evaluated.
+The gateway forwards non-tool JSON-RPC traffic, forwards allowed tool calls,
+and rejects denied or pending approval-required calls before upstream
+invocation. It never invokes a shell.
 
-## Integrations
+### Streamable HTTP
 
-Copyable stdio configuration examples are provided for Claude Desktop and Cursor in [`examples/`](examples/). LangGraph, LangChain, and OpenAI SDK adapters are not implemented in this release.
+```bash
+mcpgate http \
+  --policy policies/examples/default-deny.json \
+  --bearer-token change-me \
+  --subject local-user \
+  --tenant default \
+  --port 8000 \
+  -- python3 ./your-upstream-server.py
+```
 
-## Decision receipts
+This local static bearer adapter is a trusted development boundary, not
+OAuth/OIDC or a production identity provider. HTTP clients initialize at
+`/mcp`, receive a session identifier for supported protocol versions, and must
+present authenticated credentials and the correct session thereafter.
+The listener refuses non-loopback binds because this development adapter does
+not provide TLS; expose it remotely only through a TLS-terminating reverse
+proxy.
 
-Receipts include the request, actor/context fields when supplied, policy decision, matched rule, timestamp, request SHA-256, and receipt SHA-256. Local JSONL is auditable but is not immutable storage or external attestation.
+## Security limitations
 
-## Security limits
+- No OAuth 2.1, OpenID Connect, JWT validation, or JWKS rotation.
+- No public approver HTTP control plane; approval administration currently
+  requires trusted application-side integration.
+- SQLite approval persistence is single-node, not a shared production database.
+- MCP resources, prompts, elicitation, complete event semantics, and full
+  protocol conformance are not implemented.
+- Cancellation propagation and long-lived event resumption are incomplete.
+- No Docker/Kubernetes production deployment qualification.
+- No independent third-party security audit.
+- SHA-256 receipts detect tampering but are not digital signatures or
+  independent execution attestations. HMAC approval binding is not Ed25519.
 
-MCPGate does not protect a tool server that bypasses the proxy, a compromised host/runtime, prompt injection outside the intercepted boundary, or data leakage through an allowed operation. Read [`docs/threat-model.md`](docs/threat-model.md) before production use.
+Read [`docs/limitations.md`](docs/limitations.md) and
+[`docs/threat-model.md`](docs/threat-model.md) before deployment.
 
-## GitHub Actions
+## Evidence and documentation
 
-The candidate workflow at [`.github/workflows/mcpgate-policy.yml`](.github/workflows/mcpgate-policy.yml) validates the policy, runs the synthetic demo, uploads receipts, and requests only `contents: read`. It does not execute agent actions or modify pull requests.
+- [Source-of-truth report](evidence/source-of-truth.md)
+- [Evolution Slice 2 evidence](evidence/evolution-slice-2.md)
+- [Evolution Slice 3 evidence](evidence/evolution-slice-3.md)
+- [Evolution Slice 4 evidence](evidence/evolution-slice-4.md)
+- [Capability inventory](evidence/capability-inventory.json)
+- [Protocol conformance matrix](evidence/protocol-conformance-matrix.json)
+- [Architecture](docs/architecture.md)
+- [Authorization and approvals](docs/authorization.md)
+- [Protocol compatibility](docs/protocol-compatibility.md)
+- [Distribution](docs/distribution.md)
+- [Receipt verification](docs/receipts.md)
+
+## Validation
+
+```bash
+PYTHONPATH=src pytest -q
+# 41 passed, 1 skipped without the optional SDK
+
+PYTHONPATH=src .venv-sdk/bin/pytest -q
+# 45 passed with mcp==2.4.0
+```
 
 ## Status and license
 
-This is an open-core preview release distributed through GitHub Releases, not PyPI. The
-repository license is Apache-2.0; commercial hosted control planes, enterprise RBAC/SSO,
-managed approvals, fleet telemetry, managed keys, and hosted evidence exports are outside
-this repository.
-
-## Documentation
-
-- [Quickstart](docs/quickstart.md)
-- [Installation](MCPGATE_INSTALLATION.md)
-- [Demo](MCPGATE_DEMO.md)
-- [Integrations](MCPGATE_INTEGRATIONS.md)
-- [Architecture](docs/architecture.md)
-- [Receipts](docs/receipts.md)
-- [GitHub Action](docs/github-action.md)
-- [Threat model](MCPGATE_THREAT_MODEL.md)
-- [Limitations](docs/limitations.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Release process](docs/release-process.md)
-- [Distribution](docs/distribution.md)
-- [Provenance](PROVENANCE.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.md)
-- [Release security review](RELEASE_SECURITY_REVIEW.md)
-- [Policy specification](docs/policy-spec.md)
-- [Authorization and approvals](docs/authorization.md)
-- [MCP protocol compatibility](docs/protocol-compatibility.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security](SECURITY.md)
+`v0.1.0` and `v0.2.0-rc1` remain unchanged. The evolution branch is not a
+stable release. Anaconda.org and Cloudsmith workflows are prepared but no
+public publication is verified. The project is Apache-2.0 licensed.

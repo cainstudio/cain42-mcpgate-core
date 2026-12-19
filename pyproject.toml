@@ -15,6 +15,7 @@ dependencies = []
 
 [project.optional-dependencies]
 yaml = ["PyYAML>=6.0"]
+mcp = ["mcp==2.4.0"]
 
 [project.scripts]
 mcpgate = "mcpgate.cli:main"

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from mcpgate.access import AuthorizationRequest, Authorizer, Grant, Principal
-from mcpgate.approval import ApprovalStore
+from mcpgate.approval import ApprovalStore, SQLiteApprovalStore
 
 
 def test_authorizer_requires_role_attribute_and_tenant():
@@ -50,3 +50,40 @@ def test_approval_binds_exact_arguments_and_tenant():
     store.approve(approval.approval_id, approver)
     with pytest.raises(PermissionError):
         store.consume(approval.approval_id, requester, "delete", {"id": 2})
+
+
+def test_sqlite_approval_store_recovers_after_restart(tmp_path):
+    path = str(tmp_path / "approvals.db")
+    requester = Principal("agent", kind="agent", tenant="acme")
+    approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
+    first = SQLiteApprovalStore(path, b"test-key")
+    approval = first.create(requester, "deploy", {"env": "prod"}, required_role="approver")
+    first.close()
+
+    second = SQLiteApprovalStore(path, b"test-key")
+    second.approve(approval.approval_id, approver)
+    consumed = second.consume(approval.approval_id, requester, "deploy", {"env": "prod"})
+    assert consumed.consumed is True
+    second.close()
+
+
+def test_approval_binds_policy_context_and_supports_revocation():
+    requester = Principal("agent", tenant="acme")
+    approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
+    store = ApprovalStore(b"test-key")
+    approval = store.create(
+        requester, "deploy", {"env": "prod"}, required_role="approver",
+        policy_context={"policy": "v2"},
+    )
+    store.approve(approval.approval_id, approver)
+    with pytest.raises(PermissionError):
+        store.consume(
+            approval.approval_id, requester, "deploy", {"env": "prod"},
+            policy_context={"policy": "v3"},
+        )
+    store.revoke(approval.approval_id)
+    with pytest.raises(PermissionError):
+        store.consume(
+            approval.approval_id, requester, "deploy", {"env": "prod"},
+            policy_context={"policy": "v2"},
+        )

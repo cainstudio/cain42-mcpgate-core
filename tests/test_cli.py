@@ -73,4 +73,4 @@ def test_cli_validate_policy():
 def test_cli_version():
     p = run("--version")
     assert p.returncode == 0
-    assert p.stdout.strip() == "mcpgate 0.2.0rc1"
+    assert p.stdout.strip() == "mcpgate 0.2.0"

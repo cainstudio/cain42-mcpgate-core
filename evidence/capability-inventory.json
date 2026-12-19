@@ -1,0 +1,266 @@
+{
+  "product": "MCPGate Core",
+  "baseline": {
+    "branch": "main",
+    "commit": "52340f2b3f27c3fd559d33f9b02358739ab6845d",
+    "release": "v0.2.0-rc1",
+    "inventory_scope": "Verified repository state before evolution work"
+  },
+  "current_state": {
+    "branch": "evolution/mcp-gateway",
+    "implementation_status": "Evolution Slice 4 approval enforcement verified; no stable release claim",
+    "slice_4_implementation_commit": "813025b",
+    "slice_5_documentation_commit": "acf0908"
+  },
+  "verification": [
+    {
+      "command": "PYTHONPATH=src pytest -q",
+      "outcome": "41 passed, 1 skipped in core-only environment; SDK test is skipped because mcp is optional"
+    },
+    {
+      "command": "PYTHONPATH=src .venv-sdk/bin/pytest -q",
+      "outcome": "45 passed with mcp==2.4.0"
+    },
+    {
+      "command": "python3 -m json.tool evidence/capability-inventory.json",
+      "outcome": "valid JSON"
+    },
+    {
+      "command": "python3 -m json.tool evidence/protocol-conformance-matrix.json",
+      "outcome": "valid JSON"
+    },
+    {
+      "command": ".venv-sdk/bin/python -m build --sdist --wheel --outdir /tmp/mcpgate-slice5-dist",
+      "outcome": "wheel and source distribution built successfully"
+    },
+    {
+      "command": ".venv-sdk/bin/python -m twine check /tmp/mcpgate-slice5-dist/*",
+      "outcome": "PASSED for wheel and source distribution"
+    }
+  ],
+  "statuses": [
+    "IMPLEMENTED_AND_TESTED",
+    "IMPLEMENTED_NOT_FULLY_TESTED",
+    "PARTIALLY_IMPLEMENTED",
+    "NOT_IMPLEMENTED",
+    "NOT_APPLICABLE"
+  ],
+  "capabilities": [
+    {
+      "feature": "Python package installation",
+      "current_implementation": "PEP 517 package metadata and importable mcpgate package",
+      "missing_components": "No production deployment bundle",
+      "security_implications": "Users can install code, but installation alone does not provide a mediated execution boundary",
+      "required_tests": [
+        "Clean wheel install",
+        "Clean source install",
+        "Import smoke test"
+      ],
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": [
+        "pyproject.toml",
+        "evidence/v0.2.0-rc1/clean-install.md"
+      ]
+    },
+    {
+      "feature": "Policy evaluation",
+      "current_implementation": "Ordered first-match allow, deny, and require-approval policy evaluator with argument conditions",
+      "missing_components": "No durable policy store or policy administration API",
+      "security_implications": "Correctness depends on policy configuration and caller-provided request context",
+      "required_tests": [
+        "Allow and deny decisions",
+        "Default-deny behavior",
+        "Argument restriction behavior"
+      ],
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": [
+        "src/mcpgate/policy.py",
+        "tests/test_policy.py"
+      ]
+    },
+    {
+      "feature": "Local authorization primitives",
+      "current_implementation": "Principal, RBAC/ABAC grants, tenant binding, and fail-closed Authorizer",
+      "missing_components": "No standards-based authentication, token validation, or trusted identity ingress",
+      "security_implications": "A caller must not be allowed to construct an authenticated Principal from untrusted request fields",
+      "required_tests": [
+        "Cross-tenant denial",
+        "Privilege escalation denial",
+        "Authenticated gateway integration"
+      ],
+      "status": "PARTIALLY_IMPLEMENTED",
+      "evidence": [
+        "src/mcpgate/access.py",
+        "tests/test_access_approval.py",
+        "docs/authorization.md"
+      ]
+    },
+    {
+      "feature": "Approval primitives",
+      "current_implementation": "In-memory and SQLite-backed HMAC-bound approvals with explicit lifecycle states, exact requester, tenant, tool, argument, policy-context, nonce binding, atomic execution claims, and completion states",
+      "missing_components": "Multi-approver workflow, escalation, public approver control plane, and shared multi-node storage",
+      "security_implications": "SQLite is single-node; approvals must still be revalidated immediately before execution",
+      "required_tests": [
+        "Replay denial",
+        "Exact request binding",
+        "Restart recovery",
+        "Gateway execution integration"
+      ],
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": [
+        "src/mcpgate/approval.py",
+        "src/mcpgate/enforcement.py",
+        "src/mcpgate/gateway.py",
+        "src/mcpgate/http_gateway.py",
+        "tests/test_access_approval.py",
+        "tests/test_approval_gateway.py",
+        "tests/test_sdk_interop.py",
+        "evidence/evolution-slice-4.md"
+      ]
+    },
+    {
+      "feature": "Receipt integrity",
+      "current_implementation": "Canonical JSON SHA-256 receipt hashing with runtime and stdlib-only offline verification",
+      "missing_components": "Ed25519 signatures, key rotation, append-only durable storage, independent policy and execution attestation",
+      "security_implications": "Hash integrity does not prove execution safety or protect a mutable receipt store",
+      "required_tests": [
+        "Valid receipt verification",
+        "Tamper detection",
+        "Offline verification without runtime imports"
+      ],
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": [
+        "src/mcpgate/engine.py",
+        "verification/verify_receipts.py",
+        "tests/test_verify.py"
+      ]
+    },
+    {
+      "feature": "MCP client ingress",
+      "current_implementation": "JSONL proxy, stdio gateway, and Streamable HTTP endpoint with session identifiers and JSON-RPC routing",
+      "missing_components": "Full MCP conformance, cancellation semantics, and complete server-to-client event delivery",
+      "security_implications": "HTTP ingress requires a configured authenticator and rejects missing or invalid sessions",
+      "required_tests": [
+        "Real client-to-gateway stdio flow",
+        "Initialization",
+        "Tool discovery",
+        "Malformed JSON-RPC"
+      ],
+      "status": "PARTIALLY_IMPLEMENTED",
+      "evidence": [
+        "src/mcpgate/cli.py",
+        "src/mcpgate/gateway.py",
+        "src/mcpgate/http_gateway.py",
+        "tests/test_http_gateway.py",
+        "tests/test_gateway.py",
+        "docs/protocol-compatibility.md"
+      ]
+    },
+    {
+      "feature": "Upstream MCP server connection",
+      "current_implementation": "Explicit subprocess stdio connector shared by stdio and Streamable HTTP gateway sessions",
+      "missing_components": "Network upstream connector, health monitoring, trust configuration, and complete failure isolation",
+      "security_implications": "Configured upstream commands execute with the gateway process privileges",
+      "required_tests": [
+        "Upstream subprocess execution",
+        "Connection failure",
+        "Timeout and cancellation",
+        "Multiple upstream configurations"
+      ],
+      "status": "PARTIALLY_IMPLEMENTED",
+      "evidence": [
+        "src/mcpgate/gateway.py",
+        "src/mcpgate/http_gateway.py",
+        "tests/test_http_gateway.py",
+        "tests/test_gateway.py",
+        "docs/protocol-compatibility.md"
+      ]
+    },
+    {
+      "feature": "Persistent audit and approval storage",
+      "current_implementation": "SQLite-backed approval records with transactional lifecycle transitions, restart recovery, atomic single-use execution claims, and JSONL execution receipts",
+      "missing_components": "Audit schema/migrations, retention, backup/restore, and shared production database support",
+      "security_implications": "SQLite is single-node and JSONL audit storage is not an append-only tamper-resistant audit service",
+      "required_tests": [
+        "Restart recovery",
+        "Migration",
+        "Concurrent access",
+        "Retention behavior"
+      ],
+      "status": "IMPLEMENTED_NOT_FULLY_TESTED",
+      "evidence": [
+        "src/mcpgate/approval.py",
+        "tests/test_access_approval.py",
+        "docs/authorization.md"
+      ]
+    },
+    {
+      "feature": "Official MCP Python SDK interoperability",
+      "current_implementation": "Optional pinned mcp==2.4.0 dependency with official SDK client tests against HTTP and stdio gateway paths and an official SDK upstream server fixture",
+      "missing_components": "Official SDK cancellation, long-lived server events, and complete conformance coverage",
+      "security_implications": "Independent SDK clients reach the shared enforcement path; denied calls are tested against an upstream invocation log",
+      "required_tests": [
+        "Official SDK HTTP client initialization and discovery",
+        "Official SDK HTTP tool invocation and denial",
+        "Official SDK stdio client through gateway",
+        "Real upstream invocation evidence"
+      ],
+      "status": "IMPLEMENTED_AND_TESTED",
+      "evidence": [
+        "pyproject.toml",
+        "tests/fixtures/official_sdk_server.py",
+        "tests/test_sdk_interop.py",
+        "evidence/evolution-slice-3.md"
+      ]
+    },
+    {
+      "feature": "Standards-based identity",
+      "current_implementation": "Authentication interface and static bearer adapter used by SDK HTTP interoperability tests",
+      "missing_components": "OAuth 2.1/OIDC, PKCE, JWT validation, issuer/audience checks, JWKS rotation, revocation, and secure sessions",
+      "security_implications": "Static bearer validation is not OAuth/OIDC and must not be treated as a production identity provider",
+      "required_tests": [
+        "Valid and expired tokens",
+        "Issuer and audience rejection",
+        "Key rotation",
+        "Cross-tenant isolation"
+      ],
+      "status": "PARTIALLY_IMPLEMENTED",
+      "evidence": [
+        "src/mcpgate/identity.py",
+        "tests/test_http_gateway.py",
+        "docs/authorization.md"
+      ]
+    },
+    {
+      "feature": "Docker and Kubernetes deployment",
+      "current_implementation": "None",
+      "missing_components": "Container image, non-root runtime, health probes, manifests, secret references, and operational runbooks",
+      "security_implications": "No supported production deployment boundary",
+      "required_tests": [
+        "Image build",
+        "Non-root execution",
+        "Manifest validation",
+        "Health/readiness behavior"
+      ],
+      "status": "NOT_IMPLEMENTED",
+      "evidence": [
+        "Repository inventory at baseline"
+      ]
+    },
+    {
+      "feature": "Registry distribution",
+      "current_implementation": "GitHub release automation and gated Conda/Cloudsmith workflow",
+      "missing_components": "No verified public Anaconda.org or Cloudsmith publication",
+      "security_implications": "Unconfigured registry destinations must not be represented as published channels",
+      "required_tests": [
+        "Public artifact availability",
+        "Clean installation from each configured registry"
+      ],
+      "status": "PARTIALLY_IMPLEMENTED",
+      "evidence": [
+        ".github/workflows/distribution.yml",
+        "docs/distribution.md"
+      ]
+    }
+  ]
+}
