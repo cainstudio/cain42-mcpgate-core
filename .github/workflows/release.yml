@@ -91,7 +91,9 @@ jobs:
       - name: Install test and build tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --no-deps . pytest build twine
+          python -m pip install --no-deps .
+          python -m pip install pytest build twine
+          python -c "import build, pluggy, pytest, twine"
 
       - name: Run release acceptance tests
         run: PYTHONPATH=src pytest -q

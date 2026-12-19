@@ -40,3 +40,12 @@ def test_tag_commit_and_head_are_compared_before_build():
     assert 'tag_commit="$(git rev-parse "$release_tag^{commit}")"' in workflow
     assert '[ "$head_commit" = "$tag_commit" ]' in workflow
     assert 'fail "Checked-out HEAD $head_commit does not match tag commit $tag_commit"' in workflow
+
+
+def test_release_tools_install_dependencies_separately():
+    workflow = WORKFLOW.read_text()
+
+    assert 'python -m pip install --no-deps .' in workflow
+    assert 'python -m pip install pytest build twine' in workflow
+    assert 'python -m pip install --no-deps . pytest build twine' not in workflow
+    assert 'import build, pluggy, pytest, twine' in workflow
