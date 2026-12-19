@@ -86,7 +86,7 @@ jobs:
           tmp="$(mktemp -d)"
           python -m venv "$tmp/venv"
           "$tmp/venv/bin/python" -m pip install --quiet --no-deps dist/*.whl
-          test "$("$tmp/venv/bin/mcpgate" --version)" = "mcpgate ${GITHUB_REF_NAME#v}"
+          test "$("$tmp/venv/bin/mcpgate" --version)" = "mcpgate ${RELEASE_TAG#v}"
           cd "$tmp"
           "$tmp/venv/bin/mcpgate" demo --receipts receipts.jsonl
           test -s receipts.jsonl
