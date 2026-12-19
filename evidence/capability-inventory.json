@@ -6,6 +6,10 @@
     "release": "v0.2.0-rc1",
     "inventory_scope": "Verified repository state before evolution work"
   },
+  "current_state": {
+    "branch": "evolution/mcp-gateway",
+    "implementation_status": "In progress; no stable release claim"
+  },
   "statuses": [
     "IMPLEMENTED",
     "IMPLEMENTED_AND_TESTED",
@@ -99,7 +103,7 @@
     },
     {
       "feature": "MCP client ingress",
-      "current_implementation": "Minimal JSONL proxy input handling for selected tools/call-shaped messages",
+      "current_implementation": "JSONL proxy plus a stdio gateway that validates client JSON-RPC and mediates configured upstream traffic",
       "missing_components": "Real MCP session lifecycle, initialization negotiation, notifications, transport adapters, and concurrent session management",
       "security_implications": "The existing command is not a complete MCP endpoint and must not be advertised as one",
       "required_tests": [
@@ -111,12 +115,14 @@
       "status": "PARTIALLY_IMPLEMENTED",
       "evidence": [
         "src/mcpgate/cli.py",
+        "src/mcpgate/gateway.py",
+        "tests/test_gateway.py",
         "docs/protocol-compatibility.md"
       ]
     },
     {
       "feature": "Upstream MCP server connection",
-      "current_implementation": "No upstream process or network connection management",
+      "current_implementation": "Explicit subprocess stdio connector with fail-closed tool-call routing",
       "missing_components": "Stdio and Streamable HTTP connectors, lifecycle, health, trust configuration, and failure isolation",
       "security_implications": "No real execution boundary currently exists",
       "required_tests": [
@@ -125,15 +131,17 @@
         "Timeout and cancellation",
         "Multiple upstream configurations"
       ],
-      "status": "NOT_IMPLEMENTED",
+      "status": "PARTIALLY_IMPLEMENTED",
       "evidence": [
+        "src/mcpgate/gateway.py",
+        "tests/test_gateway.py",
         "docs/protocol-compatibility.md"
       ]
     },
     {
       "feature": "Persistent audit and approval storage",
-      "current_implementation": "No durable storage; approvals are process-local",
-      "missing_components": "SQLite development store, migrations, retention, backup/restore, and production database guidance",
+      "current_implementation": "SQLite-backed approval records with transactional single-use consumption",
+      "missing_components": "Audit persistence, migrations, retention, backup/restore, and shared production database support",
       "security_implications": "Restart loses approval state and audit durability cannot be claimed",
       "required_tests": [
         "Restart recovery",
@@ -141,9 +149,11 @@
         "Concurrent access",
         "Retention behavior"
       ],
-      "status": "NOT_IMPLEMENTED",
+      "status": "PARTIALLY_IMPLEMENTED",
       "evidence": [
-        "src/mcpgate/approval.py"
+        "src/mcpgate/approval.py",
+        "tests/test_access_approval.py",
+        "docs/authorization.md"
       ]
     },
     {
