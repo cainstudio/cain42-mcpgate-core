@@ -70,4 +70,3 @@ OAuth/OIDC, a public approver control plane, shared multi-node approval
 storage, full MCP conformance, cancellation propagation, long-lived event
 resumption, production container qualification, and independent third-party
 security audit remain incomplete.
-
