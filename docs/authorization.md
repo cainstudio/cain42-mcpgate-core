@@ -28,15 +28,21 @@ populate `Principal` only after validating credentials in a trusted
 authentication layer. JWT, OAuth/OIDC, JWKS, SSO, and workload-identity
 validation are not implemented by this release.
 
-`ApprovalStore` provides a bounded in-process approval primitive. The
-`SQLiteApprovalStore` variant persists the same records across process
-restarts and consumes them transactionally for single-node deployments. Both
-variants bind the exact tool arguments and tenant, reject self-approval,
-require an independent role-bearing approver, sign the approval with an HMAC
-key, and consume it once. SQLite is not a durable multi-node approval queue;
-multi-approver workflows, and shared production database support remain future
-work. Approvals can be revoked before consumption, and the digest can include
-policy context so a changed policy invalidates the original approval.
+`ApprovalStore` provides a bounded in-process approval authority. The
+`SQLiteApprovalStore` variant persists lifecycle state across process restarts
+and atomically claims an approved action for one execution. States include
+pending, approved, denied, expired, revoked, executing, executed, and failed.
+Both variants bind the exact requester, tenant, tool arguments, policy context,
+and execution nonce; reject self-approval; require an independent role-bearing
+approver; and sign the approval with an HMAC key. SQLite is single-node, not a
+shared multi-node approval queue. Multi-approver workflows, a public approver
+control plane, and shared production database support remain future work.
+
+The stdio and Streamable HTTP gateways create a server-controlled pending
+approval when policy returns `require_approval`. Pending, denied, expired,
+revoked, and replayed approvals are rejected before upstream invocation.
+Approved requests transition through an atomic execution claim and become
+`executed` or `failed` only after the upstream response is received.
 
 Neither primitive bypasses the existing policy evaluator. A successful
 authorization or approval must still be enforced by the trusted execution

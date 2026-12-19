@@ -7,6 +7,7 @@ import subprocess
 import threading
 import time
 from dataclasses import dataclass, field
+from datetime import timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,6 +15,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .access import Principal
+from .approval import ApprovalStore
+from .engine import seal_receipt
 from .enforcement import enforce_tool_call
 from .gateway import jsonrpc_error
 from .identity import Authenticator, AuthenticationError, RejectAllAuthenticator
@@ -137,12 +140,16 @@ class StreamableHTTPGateway:
         authenticator: Authenticator | None = None,
         receipts_path: str | None = None,
         timeout: float = 10.0,
+        approval_store: ApprovalStore | None = None,
+        approval_ttl: timedelta = timedelta(minutes=10),
     ):
         self.policy = policy
         self.upstream = upstream
         self.authenticator = authenticator or RejectAllAuthenticator()
         self.receipts_path = receipts_path
         self.timeout = timeout
+        self.approval_store = approval_store
+        self.approval_ttl = approval_ttl
         self._receipts_lock = threading.Lock()
         self._sessions: dict[str, Session] = {}
         self._sessions_lock = threading.RLock()
@@ -174,6 +181,43 @@ class StreamableHTTPGateway:
         with self._receipts_lock:
             with Path(self.receipts_path).open("a", encoding="utf-8") as handle:
                 handle.write(json.dumps(receipt, ensure_ascii=False) + "\n")
+
+    def _complete_approval(self, receipt: dict[str, Any], *, success: bool) -> None:
+        approval = receipt.get("approval")
+        if not isinstance(approval, dict) or not isinstance(approval.get("approval_id"), str):
+            return
+        if self.approval_store is None or receipt.get("execution_authorized") is not True:
+            return
+        try:
+            completed = self.approval_store.complete(
+                approval["approval_id"], success=success
+            )
+        except PermissionError:
+            return
+        completion = {
+            "type": "cain42.mcpgate.execution.v1",
+            "approval": {
+                "approval_id": completed.approval_id,
+                "state": completed.state,
+            },
+            "execution": "completed" if success else "failed",
+        }
+        self._record(seal_receipt(completion))
+
+    def approve_approval(self, approval_id: str, approver: Principal):
+        if self.approval_store is None:
+            raise PermissionError("approval authority is not configured")
+        return self.approval_store.approve(approval_id, approver)
+
+    def deny_approval(self, approval_id: str, approver: Principal):
+        if self.approval_store is None:
+            raise PermissionError("approval authority is not configured")
+        return self.approval_store.deny(approval_id, approver)
+
+    def revoke_approval(self, approval_id: str):
+        if self.approval_store is None:
+            raise PermissionError("approval authority is not configured")
+        return self.approval_store.revoke(approval_id)
 
     def _new_session(self, initialize: dict[str, Any], principal: Principal) -> tuple[Session, dict[str, Any]]:
         params = initialize.get("params")
@@ -276,6 +320,9 @@ class _Handler(BaseHTTPRequestHandler):
     def _handle_stateless_modern(self, message: dict[str, Any], principal: Principal) -> None:
         """Handle 2026 requests, whose transport does not use server sessions."""
         if message.get("method") == "tools/call":
+            params = message.get("params", {})
+            metadata = params.get("_meta", {}) if isinstance(params, dict) else {}
+            approval_meta = metadata.get("mcpgate", {}) if isinstance(metadata, dict) else {}
             try:
                 decision, receipt = enforce_tool_call(
                     self.gateway.policy,
@@ -286,19 +333,29 @@ class _Handler(BaseHTTPRequestHandler):
                         "tenant": principal.tenant,
                         "identity_kind": principal.kind,
                     },
+                    principal=principal,
+                    approval_store=self.gateway.approval_store,
+                    approval_id=(
+                        approval_meta.get("approval_id")
+                        if isinstance(approval_meta, dict)
+                        and isinstance(approval_meta.get("approval_id"), str)
+                        else None
+                    ),
+                    approval_ttl=self.gateway.approval_ttl,
                 )
             except ValueError as exc:
                 self._error(HTTPStatus.BAD_REQUEST, message.get("id"), -32602, str(exc))
                 return
             self.gateway._record(receipt)
-            if decision.decision != "allow":
+            authorized = receipt.get("execution_authorized") is True
+            if decision.decision != "allow" and not authorized:
                 self._send_json(
                     HTTPStatus.OK,
                     jsonrpc_error(
                         message.get("id"),
                         -32001,
                         f"MCPGate {decision.decision}: {decision.reason}",
-                        receipt["decision"],
+                        {"decision": receipt["decision"], "approval": receipt.get("approval")},
                     ),
                 )
                 return
@@ -327,6 +384,8 @@ class _Handler(BaseHTTPRequestHandler):
             if "id" in message:
                 response = upstream.request(upstream_message)
                 response = self._modernize_result(response)
+                if message.get("method") == "tools/call":
+                    self.gateway._complete_approval(receipt, success="error" not in response)
                 if self.headers.get("Accept", "").find("text/event-stream") >= 0:
                     self._send_sse(HTTPStatus.OK, response)
                 else:
@@ -336,6 +395,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self.send_response(HTTPStatus.ACCEPTED)
                 self.end_headers()
         except UpstreamError as exc:
+            if message.get("method") == "tools/call":
+                self.gateway._complete_approval(receipt, success=False)
             self._error(HTTPStatus.BAD_GATEWAY, message.get("id"), -32002, str(exc))
         finally:
             upstream.close()
@@ -420,30 +481,49 @@ class _Handler(BaseHTTPRequestHandler):
             return
         method = message.get("method")
         if method == "tools/call":
+            params = message.get("params", {})
+            metadata = params.get("_meta", {}) if isinstance(params, dict) else {}
+            approval_meta = metadata.get("mcpgate", {}) if isinstance(metadata, dict) else {}
             try:
                 decision, receipt = enforce_tool_call(
                     self.gateway.policy,
                     message,
                     actor=principal.subject,
                     context={"method": method, "tenant": principal.tenant, "identity_kind": principal.kind},
+                    principal=principal,
+                    approval_store=self.gateway.approval_store,
+                    approval_id=(
+                        approval_meta.get("approval_id")
+                        if isinstance(approval_meta, dict)
+                        and isinstance(approval_meta.get("approval_id"), str)
+                        else None
+                    ),
+                    approval_ttl=self.gateway.approval_ttl,
                 )
             except ValueError as exc:
                 self._error(HTTPStatus.BAD_REQUEST, message.get("id"), -32602, str(exc))
                 return
             self.gateway._record(receipt)
-            if decision.decision != "allow":
+            authorized = receipt.get("execution_authorized") is True
+            if decision.decision != "allow" and not authorized:
                 if "id" not in message:
                     self.send_response(HTTPStatus.ACCEPTED)
                     self.end_headers()
                     return
                 self._send_json(
                     HTTPStatus.OK,
-                    jsonrpc_error(message.get("id"), -32001, f"MCPGate {decision.decision}: {decision.reason}", receipt["decision"]),
+                    jsonrpc_error(
+                        message.get("id"), -32001,
+                        f"MCPGate {decision.decision}: {decision.reason}",
+                        {"decision": receipt["decision"], "approval": receipt.get("approval")},
+                    ),
                 )
                 return
         try:
             if "id" in message:
                 response = session.upstream.request(message)
+                if method == "tools/call":
+                    self.gateway._complete_approval(receipt, success="error" not in response)
                 if self.headers.get("Accept", "").find("text/event-stream") >= 0:
                     self._send_sse(HTTPStatus.OK, response, session_id=session.session_id)
                 else:
@@ -453,6 +533,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self.send_response(HTTPStatus.ACCEPTED)
                 self.end_headers()
         except UpstreamError as exc:
+            if method == "tools/call":
+                self.gateway._complete_approval(receipt, success=False)
             self.gateway.delete_session(session.session_id)
             self._error(HTTPStatus.BAD_GATEWAY, message.get("id"), -32002, str(exc))
 

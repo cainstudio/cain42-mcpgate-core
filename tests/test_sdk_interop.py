@@ -10,6 +10,7 @@ import anyio
 import pytest
 
 from mcpgate.access import Principal
+from mcpgate.approval import SQLiteApprovalStore
 from mcpgate.http_gateway import StreamableHTTPGateway
 from mcpgate.identity import StaticBearerAuthenticator
 from mcpgate.policy import Policy
@@ -152,3 +153,58 @@ def test_official_sdk_http_clients_are_isolated(tmp_path):
     calls = [json.loads(line) for line in log.read_text().splitlines()]
     assert len(calls) == 2
     assert all(call["tool"] == "add" for call in calls)
+
+
+def test_official_sdk_http_client_requires_and_uses_approval(tmp_path):
+    log = tmp_path / "calls.jsonl"
+    os.environ["MCPGATE_FIXTURE_LOG"] = str(log)
+    policy = Policy.from_dict({
+        "name": "official-sdk-approval",
+        "version": "sdk-approval-v1",
+        "default": "deny",
+        "rules": [{"id": "allow-add", "tool": "add", "action": "require_approval"}],
+    })
+    requester = Principal("sdk-user", tenant="acme")
+    approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"sdk-approval-key")
+    gateway = StreamableHTTPGateway(
+        policy,
+        [sys.executable, str(FIXTURE)],
+        authenticator=StaticBearerAuthenticator("sdk-secret", requester),
+        approval_store=store,
+        receipts_path=str(tmp_path / "receipts.jsonl"),
+    )
+    thread = threading.Thread(target=gateway.serve_forever, daemon=True)
+    thread.start()
+    try:
+        async def run() -> None:
+            async with httpx2.AsyncClient(
+                headers={"Authorization": "Bearer sdk-secret"},
+                timeout=httpx2.Timeout(30.0, read=30.0),
+            ) as http_client:
+                transport = streamable_http_client(
+                    f"http://127.0.0.1:{gateway.server_address[1]}/mcp",
+                    http_client=http_client,
+                )
+                async with Client(transport) as client:
+                    with pytest.raises(MCPError) as raised:
+                        await client.call_tool("add", {"a": 2, "b": 3})
+                    assert raised.value.code == -32001
+                    approval_id = raised.value.data["approval"]["approval_id"]
+                    assert store.get(approval_id).state == "PENDING"
+                    gateway.approve_approval(approval_id, approver)
+                    result = await client.call_tool(
+                        "add", {"a": 2, "b": 3},
+                        meta={"mcpgate": {"approval_id": approval_id}},
+                    )
+                    assert result.structured_content == {"result": 5}
+
+        anyio.run(run)
+    finally:
+        gateway.close()
+        thread.join(timeout=3)
+        store.close()
+        os.environ.pop("MCPGATE_FIXTURE_LOG", None)
+
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert calls == [{"tool": "add", "arguments": {"a": 2, "b": 3}}]

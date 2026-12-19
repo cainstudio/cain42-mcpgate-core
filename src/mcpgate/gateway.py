@@ -4,9 +4,13 @@ import json
 import subprocess
 import sys
 import threading
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, TextIO
 
+from .access import Principal
+from .approval import ApprovalStore
+from .engine import seal_receipt
 from .enforcement import enforce_tool_call
 from .policy import Policy
 
@@ -33,6 +37,9 @@ class StdioGateway:
         receipts_path: str | None = None,
         stdin: TextIO = sys.stdin,
         stdout: TextIO = sys.stdout,
+        approval_store: ApprovalStore | None = None,
+        principal: Principal | None = None,
+        approval_ttl: timedelta = timedelta(minutes=10),
     ) -> None:
         if not upstream:
             raise ValueError("an upstream command is required")
@@ -41,8 +48,12 @@ class StdioGateway:
         self.receipts_path = receipts_path
         self.stdin = stdin
         self.stdout = stdout
+        self.approval_store = approval_store
+        self.principal = principal or Principal("stdio-client", kind="local", tenant="local")
+        self.approval_ttl = approval_ttl
         self._write_lock = threading.Lock()
         self._receipt_lock = threading.Lock()
+        self._approval_requests: dict[Any, str] = {}
 
     def _emit(self, message: dict[str, Any]) -> None:
         with self._write_lock:
@@ -69,7 +80,39 @@ class StdioGateway:
             if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
                 self._emit(jsonrpc_error(None, -32603, "Upstream returned invalid JSON-RPC"))
                 continue
+            approval_id = self._approval_requests.pop(message.get("id"), None)
+            if approval_id and self.approval_store is not None:
+                try:
+                    approval = self.approval_store.complete(
+                        approval_id, success="error" not in message
+                    )
+                    completion = {
+                        "type": "cain42.mcpgate.execution.v1",
+                        "approval": {
+                            "approval_id": approval.approval_id,
+                            "state": approval.state,
+                        },
+                        "execution": "completed" if "error" not in message else "failed",
+                    }
+                    self._record(seal_receipt(completion))
+                except PermissionError:
+                    pass
             self._emit(message)
+        for request_id, approval_id in list(self._approval_requests.items()):
+            if self.approval_store is not None:
+                try:
+                    approval = self.approval_store.complete(approval_id, success=False)
+                    self._record(seal_receipt({
+                        "type": "cain42.mcpgate.execution.v1",
+                        "approval": {
+                            "approval_id": approval.approval_id,
+                            "state": approval.state,
+                        },
+                        "execution": "failed",
+                    }))
+                except PermissionError:
+                    pass
+            self._approval_requests.pop(request_id, None)
 
     def run(self) -> int:
         process = subprocess.Popen(
@@ -99,30 +142,53 @@ class StdioGateway:
 
                 method = message.get("method")
                 if method == "tools/call":
-                    metadata = message.get("meta")
-                    actor = metadata.get("actor") if isinstance(metadata, dict) else None
+                    params = message.get("params")
+                    metadata = (
+                        params.get("_meta")
+                        if isinstance(params, dict) and isinstance(params.get("_meta"), dict)
+                        else message.get("meta")
+                    )
+                    approval_id = (
+                        metadata.get("mcpgate", {}).get("approval_id")
+                        if isinstance(metadata, dict)
+                        and isinstance(metadata.get("mcpgate"), dict)
+                        else None
+                    )
                     try:
                         decision, receipt = enforce_tool_call(
                             self.policy,
                             message,
-                            actor=actor if isinstance(actor, str) else None,
-                            context={"method": method},
+                            actor=self.principal.subject,
+                            context={
+                                "method": method,
+                                "tenant": self.principal.tenant,
+                                "identity_kind": self.principal.kind,
+                            },
+                            principal=self.principal,
+                            approval_store=self.approval_store,
+                            approval_id=approval_id if isinstance(approval_id, str) else None,
+                            approval_ttl=self.approval_ttl,
                         )
                     except ValueError as exc:
                         self._emit(jsonrpc_error(message.get("id"), -32602, str(exc)))
                         continue
                     self._record(receipt)
-                    if decision.decision != "allow":
+                    authorized = receipt.get("execution_authorized") is True
+                    if decision.decision != "allow" and not authorized:
                         if "id" in message:
                             self._emit(
                                 jsonrpc_error(
                                     message.get("id"),
                                     -32001,
                                     f"MCPGate {decision.decision}: {decision.reason}",
-                                    receipt["decision"],
+                                    {"decision": receipt["decision"], "approval": receipt.get("approval")},
                                 )
                             )
                         continue
+                    if authorized and "id" in message:
+                        approval = receipt.get("approval")
+                        if isinstance(approval, dict) and isinstance(approval.get("approval_id"), str):
+                            self._approval_requests[message["id"]] = approval["approval_id"]
 
                 if process.poll() is not None:
                     if "id" in message:

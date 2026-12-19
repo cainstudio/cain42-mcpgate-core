@@ -8,7 +8,8 @@
   },
   "current_state": {
     "branch": "evolution/mcp-gateway",
-    "implementation_status": "In progress; no stable release claim"
+    "implementation_status": "Evolution Slice 4 approval enforcement verified; no stable release claim",
+    "latest_commit": "pending"
   },
   "verification": [
     {
@@ -87,8 +88,8 @@
     },
     {
       "feature": "Approval primitives",
-      "current_implementation": "In-memory and SQLite-backed HMAC-bound, single-use approvals with exact requester, tenant, tool, argument, and optional policy-context binding",
-      "missing_components": "Multi-approver workflow, escalation, and execution-boundary integration",
+      "current_implementation": "In-memory and SQLite-backed HMAC-bound approvals with explicit lifecycle states, exact requester, tenant, tool, argument, policy-context, nonce binding, atomic execution claims, and completion states",
+      "missing_components": "Multi-approver workflow, escalation, public approver control plane, and shared multi-node storage",
       "security_implications": "SQLite is single-node; approvals must still be revalidated immediately before execution",
       "required_tests": [
         "Replay denial",
@@ -96,10 +97,16 @@
         "Restart recovery",
         "Gateway execution integration"
       ],
-      "status": "PARTIALLY_IMPLEMENTED",
+      "status": "IMPLEMENTED_AND_TESTED",
       "evidence": [
         "src/mcpgate/approval.py",
-        "tests/test_access_approval.py"
+        "src/mcpgate/enforcement.py",
+        "src/mcpgate/gateway.py",
+        "src/mcpgate/http_gateway.py",
+        "tests/test_access_approval.py",
+        "tests/test_approval_gateway.py",
+        "tests/test_sdk_interop.py",
+        "evidence/evolution-slice-4.md"
       ]
     },
     {
@@ -162,16 +169,16 @@
     },
     {
       "feature": "Persistent audit and approval storage",
-      "current_implementation": "SQLite-backed approval records with transactional single-use consumption",
-      "missing_components": "Audit persistence, migrations, retention, backup/restore, and shared production database support",
-      "security_implications": "Restart loses approval state and audit durability cannot be claimed",
+      "current_implementation": "SQLite-backed approval records with transactional lifecycle transitions, restart recovery, atomic single-use execution claims, and JSONL execution receipts",
+      "missing_components": "Audit schema/migrations, retention, backup/restore, and shared production database support",
+      "security_implications": "SQLite is single-node and JSONL audit storage is not an append-only tamper-resistant audit service",
       "required_tests": [
         "Restart recovery",
         "Migration",
         "Concurrent access",
         "Retention behavior"
       ],
-      "status": "PARTIALLY_IMPLEMENTED",
+      "status": "IMPLEMENTED_NOT_FULLY_TESTED",
       "evidence": [
         "src/mcpgate/approval.py",
         "tests/test_access_approval.py",
