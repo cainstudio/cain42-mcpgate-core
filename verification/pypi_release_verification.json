@@ -1,0 +1,120 @@
+{
+  "verification_type": "independent PyPI release verification",
+  "observed_date": "2026-12-19",
+  "package": {
+    "distribution": "cain42-mcpgate-core",
+    "expected_version": "0.1.0",
+    "pypi_project_api": {
+      "url": "https://pypi.org/pypi/cain42-mcpgate-core/json",
+      "http_status": 404,
+      "result": "NOT_FOUND"
+    },
+    "pypi_version_api": {
+      "url": "https://pypi.org/pypi/cain42-mcpgate-core/0.1.0/json",
+      "http_status": 404,
+      "result": "NOT_FOUND"
+    },
+    "metadata_from_github_release_asset": {
+      "name": "cain42-mcpgate-core",
+      "version": "0.1.0",
+      "summary": "CAIN-42 MCPGate Core: default-deny policy enforcement for AI agent tool calls (open-core).",
+      "author": "FIRME AI CORPORATION",
+      "license": "Apache-2.0",
+      "requires_python": ">=3.10",
+      "runtime_dependencies": [],
+      "optional_dependencies": {
+        "yaml": [
+          "PyYAML>=6.0"
+        ]
+      },
+      "entry_point": "mcpgate = mcpgate.cli:main",
+      "project_urls": {}
+    }
+  },
+  "github": {
+    "repository": "https://github.com/cainstudio/cain42-mcpgate-core",
+    "production_tag": "v0.1.0",
+    "tagged_commit": "810f1bfe1966bd1199f985aa80210a163393d97b",
+    "rc1_tagged_commit": "4dd12afc8637643c3c102c5830c62c17a2787e4a",
+    "release_url": "https://github.com/cainstudio/cain42-mcpgate-core/releases/tag/v0.1.0",
+    "release_published_at": "2026-12-19T11:52:12Z",
+    "release_assets": [
+      {
+        "filename": "cain42_mcpgate_core-0.1.0-py3-none-any.whl",
+        "size_bytes": 14159,
+        "sha256": "4552173771733513d79080a4d525ae33f2dd0fe3d2970b94ff69ee25a9756638"
+      },
+      {
+        "filename": "cain42_mcpgate_core-0.1.0.tar.gz",
+        "size_bytes": 14013,
+        "sha256": "ebcee523b7e69e5cbb3bbba04456c4b7491ba78fa403760688e8516a6bbadcf8"
+      },
+      {
+        "filename": "SBOM.spdx.json",
+        "size_bytes": 1186,
+        "sha256": "8566536c9bee28daafb40f42e59b88a52a1552b29752c6892bdfc511a7c14e52"
+      }
+    ],
+    "release_sha256sums_match": true
+  },
+  "actions": {
+    "workflow": ".github/workflows/release.yml",
+    "qualifying_production_run": null,
+    "observed_run": {
+      "id": 50488490318,
+      "url": "https://github.com/cainstudio/cain42-mcpgate-core/actions/runs/50488490318",
+      "event": "workflow_dispatch",
+      "head_sha": "e1e55a9bca3cd7c60685f2319400480448ab202f",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-19T12:39:58Z",
+      "updated_at": "2026-12-19T12:40:12Z",
+      "build_job": {
+        "id": 155785738787,
+        "conclusion": "failure"
+      },
+      "publish_job": {
+        "id": 155785804926,
+        "conclusion": "skipped"
+      }
+    },
+    "oidc_result": "UNKNOWN",
+    "provenance_result": "UNAVAILABLE"
+  },
+  "installation": {
+    "command": "python -m pip install cain42-mcpgate-core==0.1.0",
+    "result": "FAIL",
+    "exit_code": 1,
+    "observed_error": "No matching distribution found for cain42-mcpgate-core"
+  },
+  "functional_tests": {
+    "pypi_installed_cli": "FAIL",
+    "allow_deny": "FAIL",
+    "jsonl_receipts": "FAIL",
+    "reason": "The exact PyPI package could not be installed. No PyPI functional claim was awarded."
+  },
+  "package_security_review": {
+    "result": "PASS_WITH_DOCUMENTATION_LIMITATION",
+    "wheel_and_sdist_contents_inspected": true,
+    "secrets_observed": false,
+    "license_file_present": true,
+    "expected_modules_present": true,
+    "unexpected_private_files_observed": false,
+    "limitation": "The released README still contains release-candidate and not-published-to-PyPI wording."
+  },
+  "verdicts": {
+    "PYPI PROJECT EXISTS": "FAIL",
+    "VERSION 0.1.0 PUBLISHED": "FAIL",
+    "GITHUB RELEASE IDENTITY": "VERIFIED",
+    "GITHUB ACTIONS PUBLISH JOB": "NOT FOUND",
+    "OIDC TRUSTED PUBLISHING": "UNKNOWN",
+    "PYPI PROVENANCE": "UNAVAILABLE",
+    "ARTIFACT HASH MATCH": "PASS",
+    "CLEAN PYPI INSTALL": "FAIL",
+    "CLI FUNCTIONALITY": "FAIL",
+    "ALLOW/DENY FUNCTIONALITY": "FAIL",
+    "JSONL RECEIPTS": "FAIL",
+    "PACKAGE SECURITY REVIEW": "PASS"
+  },
+  "final_release_verdict": "NOT VERIFIED"
+}
