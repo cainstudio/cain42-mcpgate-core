@@ -75,5 +75,10 @@ def make_receipt(decision: Decision, tool: str, args: dict[str, Any] | None = No
             "context": context,
         },
     }
+    return seal_receipt(receipt)
+
+
+def seal_receipt(receipt: dict[str, Any]) -> dict[str, Any]:
+    receipt.pop("receipt_sha256", None)
     receipt["receipt_sha256"] = _sha256_obj(receipt)
     return receipt

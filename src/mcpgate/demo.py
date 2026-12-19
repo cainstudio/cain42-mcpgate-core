@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import TextIO
 
-from .engine import evaluate, make_receipt
+from .engine import evaluate, make_receipt, seal_receipt
 from .policy import Policy
 
 
@@ -25,6 +25,7 @@ def run_demo(policy_path: str | Path, *, receipts_path: str | Path | None = None
                                context={"demo_request_id": request_id})
         receipt["demo_request_id"] = request_id
         receipt["demo_label"] = label
+        seal_receipt(receipt)
         receipts.append(receipt)
         if stream is not None:
             print(f"REQUEST {request_id}", file=stream)

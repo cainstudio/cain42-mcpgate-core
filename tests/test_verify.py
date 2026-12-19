@@ -3,6 +3,7 @@ import subprocess
 import sys
 
 from mcpgate.engine import evaluate, make_receipt
+from mcpgate.demo import run_demo
 from mcpgate.policy import Policy
 from mcpgate.verify import verify_jsonl, verify_receipt
 
@@ -27,3 +28,9 @@ def test_offline_verifier_does_not_require_package_import(tmp_path):
     result = subprocess.run([sys.executable, script, str(path)], capture_output=True, text=True, check=False)
     assert result.returncode == 0
     assert json.loads(result.stdout) == {"valid": 1, "invalid": 0}
+
+
+def test_demo_receipts_remain_verifiable_after_metadata_is_added(tmp_path):
+    path = tmp_path / "demo.jsonl"
+    run_demo("policies/examples/default-deny.json", receipts_path=path)
+    assert verify_jsonl(str(path)) == (3, 0)
