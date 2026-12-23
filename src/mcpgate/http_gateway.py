@@ -21,6 +21,7 @@ from .engine import seal_receipt
 from .enforcement import enforce_tool_call
 from .gateway import jsonrpc_error
 from .identity import Authenticator, AuthenticationError, RejectAllAuthenticator
+from .message import MethodRefused, classify
 from .policy import Policy
 
 MAX_MESSAGE_BYTES = 1024 * 1024
@@ -348,7 +349,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _handle_stateless_modern(self, message: dict[str, Any], principal: Principal) -> None:
         """Handle 2026 requests, whose transport does not use server sessions."""
-        if message.get("method") == "tools/call":
+        if classify(message) == "police":
             params = message.get("params", {})
             metadata = params.get("_meta", {}) if isinstance(params, dict) else {}
             approval_meta = metadata.get("mcpgate", {}) if isinstance(metadata, dict) else {}
@@ -413,7 +414,7 @@ class _Handler(BaseHTTPRequestHandler):
             if "id" in message:
                 response = upstream.request(upstream_message)
                 response = self._modernize_result(response)
-                if message.get("method") == "tools/call":
+                if classify(message) == "police":
                     self.gateway._complete_approval(receipt, success="error" not in response)
                 if self.headers.get("Accept", "").find("text/event-stream") >= 0:
                     self._send_sse(HTTPStatus.OK, response)
@@ -424,7 +425,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self.send_response(HTTPStatus.ACCEPTED)
                 self.end_headers()
         except UpstreamError as exc:
-            if message.get("method") == "tools/call":
+            if classify(message) == "police":
                 self.gateway._complete_approval(receipt, success=False)
             self._error(HTTPStatus.BAD_GATEWAY, message.get("id"), -32002, str(exc))
         finally:
@@ -446,6 +447,12 @@ class _Handler(BaseHTTPRequestHandler):
             return None
         if not isinstance(payload, dict) or payload.get("jsonrpc") != "2.0":
             self._error(HTTPStatus.BAD_REQUEST, payload.get("id") if isinstance(payload, dict) else None, -32600, "invalid JSON-RPC request")
+            return None
+        try:
+            classify(payload)
+        except ValueError as exc:
+            code = -32601 if isinstance(exc, MethodRefused) else -32600
+            self._error(HTTPStatus.BAD_REQUEST, payload.get("id"), code, str(exc))
             return None
         return payload
 
@@ -509,7 +516,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._error(HTTPStatus.BAD_REQUEST, message.get("id"), -32602, "protocol version does not match session")
             return
         method = message.get("method")
-        if method == "tools/call":
+        policed = classify(message) == "police"
+        if policed:
             params = message.get("params", {})
             metadata = params.get("_meta", {}) if isinstance(params, dict) else {}
             approval_meta = metadata.get("mcpgate", {}) if isinstance(metadata, dict) else {}
@@ -551,7 +559,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if "id" in message:
                 response = session.upstream.request(message)
-                if method == "tools/call":
+                if policed:
                     self.gateway._complete_approval(receipt, success="error" not in response)
                 if self.headers.get("Accept", "").find("text/event-stream") >= 0:
                     self._send_sse(HTTPStatus.OK, response, session_id=session.session_id)
@@ -562,7 +570,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self.send_response(HTTPStatus.ACCEPTED)
                 self.end_headers()
         except UpstreamError as exc:
-            if method == "tools/call":
+            if policed:
                 self.gateway._complete_approval(receipt, success=False)
             self.gateway.delete_session(session.session_id)
             self._error(HTTPStatus.BAD_GATEWAY, message.get("id"), -32002, str(exc))

@@ -13,10 +13,14 @@ The current public open-core product has these deliberate limitations:
   human approver HTTP control plane.
 - SQLite approval persistence is single-node. There is no shared production
   approval database, retention service, or backup/restore workflow.
-- Receipts use canonical SHA-256 hashes for tamper detection. They are not
-  digital signatures, immutable audit storage, or independent execution
+- Receipts carry an HMAC only if a key is configured. They are not public-key
+  signatures, immutable audit storage, or independent execution
   attestations.
-- MCP resources, prompts, elicitation, complete server-to-client event
+- Path rules compare text. MCPGate cannot see symbolic links, mounts or how the
+  tool server resolves a relative path, and it only knows the argument names that
+  a rule mentions. Tool servers must enforce their own root directory as well.
+- Methods MCPGate does not know, including MCP tasks, are refused.
+- Resources and prompts are allowed or denied by policy only. Elicitation, complete server-to-client event
   semantics, and full protocol conformance are not implemented.
 - Client cancellation is not propagated to in-flight upstream work.
 - Long-lived event delivery and resumable event streams are incomplete.

@@ -12,6 +12,7 @@ from .access import Principal
 from .approval import ApprovalStore
 from .engine import seal_receipt
 from .enforcement import enforce_tool_call
+from .message import MethodRefused, classify
 from .policy import Policy
 
 
@@ -141,7 +142,13 @@ class StdioGateway:
                     continue
 
                 method = message.get("method")
-                if method == "tools/call":
+                try:
+                    policed = classify(message) == "police"
+                except ValueError as exc:
+                    code = -32601 if isinstance(exc, MethodRefused) else -32600
+                    self._emit(jsonrpc_error(message.get("id"), code, str(exc)))
+                    continue
+                if policed:
                     params = message.get("params")
                     metadata = (
                         params.get("_meta")

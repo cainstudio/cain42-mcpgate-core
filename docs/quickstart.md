@@ -29,6 +29,7 @@ For official MCP SDK interoperability tests:
 
 ```bash
 python -m pip install -e '.[mcp]'
+pip install pytest "mcp==2.4.0"   # without mcp the SDK tests are skipped and the run fails
 PYTHONPATH=src pytest -q
 ```
 

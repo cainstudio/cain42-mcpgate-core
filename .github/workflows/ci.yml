@@ -21,7 +21,7 @@ jobs:
           pip install -e .
           pip install pytest
       - name: Test
-        run: PYTHONPATH=src pytest -q
+        run: MCPGATE_ALLOW_SKIPS=1 PYTHONPATH=src pytest -q  # the SDK tests run in the job below
 
   sdk-interoperability:
     runs-on: ubuntu-latest
@@ -35,5 +35,5 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[mcp]"
           pip install pytest
-      - name: Official SDK interoperability
-        run: PYTHONPATH=src pytest -q tests/test_sdk_interop.py
+      - name: Every test, no skips, file hashes
+        run: ./verify.sh

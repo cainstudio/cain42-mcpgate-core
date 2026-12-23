@@ -7,7 +7,7 @@ Thanks for contributing to CAIN-42 MCPGate Core.
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
-pip install pytest
+pip install pytest "mcp==2.4.0"
 pytest -q
 ```
 

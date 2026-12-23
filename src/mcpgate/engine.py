@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import os
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from .policy import Policy
@@ -78,7 +81,31 @@ def make_receipt(decision: Decision, tool: str, args: dict[str, Any] | None = No
     return seal_receipt(receipt)
 
 
-def seal_receipt(receipt: dict[str, Any]) -> dict[str, Any]:
+RECEIPT_KEY_ENV = "MCPGATE_RECEIPT_KEY_FILE"
+
+
+def load_receipt_key() -> bytes | None:
+    """Read the receipt key named by MCPGATE_RECEIPT_KEY_FILE; a bad key file is an error."""
+    name = os.environ.get(RECEIPT_KEY_ENV)
+    if not name:
+        return None
+    key = Path(name).read_bytes().strip()
+    if len(key) < 32:
+        raise ValueError(f"{RECEIPT_KEY_ENV} must name a file with at least 32 bytes")
+    return key
+
+
+def seal_receipt(receipt: dict[str, Any], key: bytes | None = None) -> dict[str, Any]:
+    """Add the content digest and, when a key is configured, an HMAC that proves origin.
+
+    The digest alone detects accidental change only: anyone can recompute it.
+    """
+    key = key or load_receipt_key()
     receipt.pop("receipt_sha256", None)
+    receipt.pop("receipt_hmac_sha256", None)
     receipt["receipt_sha256"] = _sha256_obj(receipt)
+    if key:
+        receipt["receipt_hmac_sha256"] = hmac.new(
+            key, receipt["receipt_sha256"].encode("ascii"), hashlib.sha256
+        ).hexdigest()
     return receipt

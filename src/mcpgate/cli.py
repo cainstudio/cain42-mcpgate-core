@@ -13,6 +13,7 @@ from .gateway import StdioGateway
 from .http_gateway import StreamableHTTPGateway
 from .identity import StaticBearerAuthenticator
 from .access import Principal
+from .message import MethodRefused, classify, subject_of
 from .policy import Policy
 
 EXIT = {"allow": 0, "deny": 2, "require_approval": 3}
@@ -78,10 +79,10 @@ def cmd_proxy(args: argparse.Namespace) -> int:
     """Minimal stdio JSON-RPC filter for MCP-style tool calls.
 
     - Reads newline-delimited JSON-RPC messages from stdin.
-    - For `tools/call` (or method containing "tool" and "call"), evaluates policy.
+    - For `tools/call`, `resources/read`, `resources/subscribe` and `prompts/get`, evaluates policy.
     - allow: forwards message to stdout unchanged.
     - deny/require_approval: returns JSON-RPC error response (does not forward).
-    - All other messages are forwarded unchanged.
+    - Known protocol messages are forwarded unchanged; every other method is refused.
 
     This is a local safety filter, not a full MCP transport implementation.
     """
@@ -102,18 +103,16 @@ def cmd_proxy(args: argparse.Namespace) -> int:
             continue
 
         method = msg.get("method")
-        if isinstance(msg, dict) and method in {"tools/call", "tool/call", "call_tool"}:
-            params = msg.get("params") or {}
-            if not isinstance(params, dict):
-                _proxy_error(msg.get("id"), -32602, "Invalid params: expected an object")
-                continue
-            tool = params.get("name") or params.get("tool")
-            tool_args = params.get("arguments") or params.get("args") or {}
-            if not isinstance(tool, str) or not tool:
-                _proxy_error(msg.get("id"), -32602, "Invalid params: tool name is required")
-                continue
-            if not isinstance(tool_args, dict):
-                _proxy_error(msg.get("id"), -32602, "Invalid params: arguments must be an object")
+        try:
+            policed = classify(msg) == "police"
+        except ValueError as exc:
+            _proxy_error(msg.get("id"), -32601 if isinstance(exc, MethodRefused) else -32600, str(exc))
+            continue
+        if policed:
+            try:
+                tool, tool_args = subject_of(msg)
+            except ValueError as exc:
+                _proxy_error(msg.get("id"), -32602, str(exc))
                 continue
             actor = (msg.get("meta") or {}).get("actor") if isinstance(msg.get("meta"), dict) else None
             decision = evaluate(policy, tool, tool_args, actor=actor, context={"method": method})
@@ -126,7 +125,7 @@ def cmd_proxy(args: argparse.Namespace) -> int:
             else:
                 print(json.dumps(_jsonrpc_error(msg.get("id"), -32001, f"MCPGate {decision.decision}: {decision.reason}", receipt["decision"]), ensure_ascii=False), flush=True)
         else:
-            print(json.dumps(msg, ensure_ascii=False) if isinstance(msg, dict) else line, flush=True)
+            print(json.dumps(msg, ensure_ascii=False), flush=True)
     return 0
 
 

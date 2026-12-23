@@ -158,11 +158,9 @@ Read [`docs/limitations.md`](docs/limitations.md) and
 ## Validation
 
 ```bash
-PYTHONPATH=src pytest -q
-# 41 passed, 1 skipped without the optional SDK
-
-PYTHONPATH=src .venv-sdk/bin/pytest -q
-# 45 passed with mcp==2.4.0
+pip install pytest "mcp==2.4.0"
+./verify.sh --expect-commit <sha you got from outside this repository>
+# file hashes, commit and all 109 tests; a skipped or missing test is a failure
 ```
 
 ## Status and license
