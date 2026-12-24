@@ -17,7 +17,8 @@ def pytest_sessionfinish(session, exitstatus):
     whole = not session.config.args or all(
         os.path.abspath(a) in (str(session.config.rootpath), str(session.config.rootpath / "tests"))
         for a in session.config.args)
-    lost = whole and session.testscollected + _state["deselected"] < MINIMUM
+    partial = os.environ.get("MCPGATE_ALLOW_SKIPS") == "1"   # a module without its extra is skipped as one item
+    lost = whole and not partial and session.testscollected + _state["deselected"] < MINIMUM
     problems = []
     if skipped and os.environ.get("MCPGATE_ALLOW_SKIPS") != "1":
         problems.append(f'{skipped} test(s) skipped; run: pip install -e ".[mcp,signatures]" (or set MCPGATE_ALLOW_SKIPS=1)')
