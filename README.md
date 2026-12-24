@@ -38,7 +38,7 @@ The current verified evolution milestone is
 
 ## Installation
 
-> **Security notice, 24 December 2026.** Releases `v0.1.0`, `v0.2.0-rc1` and `v0.2.0`, and version 0.3.0 from source, have known bypasses (see [CHANGELOG.md](CHANGELOG.md)). Do not use them as a security control. The fixes are in the source on `main`, version 0.3.0. They were tested by CAIN only.
+> **Security notice, 24 December 2026.** Releases `v0.1.0`, `v0.2.0-rc1` and `v0.2.0`, and version 0.3.0 from source, have known bypasses (see [CHANGELOG.md](CHANGELOG.md)). Do not use them as a security control. The fixes are in the source on `main`, version 0.4.0. They were tested by CAIN only.
 
 ### Stable release
 
