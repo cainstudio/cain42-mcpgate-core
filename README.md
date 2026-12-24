@@ -160,7 +160,7 @@ Read [`docs/limitations.md`](docs/limitations.md) and
 ## Validation
 
 ```bash
-pip install pytest "mcp==2.4.0" "cryptography>=42"
+pip install pytest "mcp==2.4.0" "cryptography>=42" "PyYAML>=6"
 ./verify.sh --expect-commit <sha you got from outside this repository>
 # file hashes, commit and all 120 tests; a skipped or missing test is a failure
 ```

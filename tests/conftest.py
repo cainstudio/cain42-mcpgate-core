@@ -21,7 +21,7 @@ def pytest_sessionfinish(session, exitstatus):
     lost = whole and not partial and session.testscollected + _state["deselected"] < MINIMUM
     problems = []
     if skipped and os.environ.get("MCPGATE_ALLOW_SKIPS") != "1":
-        problems.append(f'{skipped} test(s) skipped; run: pip install -e ".[mcp,signatures]" (or set MCPGATE_ALLOW_SKIPS=1)')
+        problems.append(f'{skipped} test(s) skipped; run: pip install -e ".[mcp,signatures,yaml]" (or set MCPGATE_ALLOW_SKIPS=1)')
     if lost:
         problems.append(f"only {session.testscollected} tests collected, expected at least {MINIMUM}")
     if problems:

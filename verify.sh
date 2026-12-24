@@ -1,7 +1,7 @@
 #!/bin/sh
 # Complete check of this repository: file hashes, commit, every test, no skips.
 # usage: ./verify.sh [--expect-commit SHA]   SHA must come from outside this repository.
-# Needs git, python3 (3.10+), and: pip install -e ".[mcp,signatures]" pytest. Exit 0 only if everything ran and passed.
+# Needs git, python3 (3.10+), and: pip install -e ".[mcp,signatures,yaml]" pytest. Exit 0 only if everything ran and passed.
 cd "$(dirname "$0")" || exit 2
 e=0; bad(){ echo "PROBLEM: $1"; e=1; }
 sha256sum --quiet --strict -c SHA256SUMS && echo "file hashes: match" || bad "file hashes"
