@@ -13,7 +13,7 @@ from .gateway import StdioGateway
 from .http_gateway import StreamableHTTPGateway
 from .identity import StaticBearerAuthenticator
 from .access import Principal
-from .message import MethodRefused, classify, subject_of
+from .message import MethodRefused, classify, strict_json, subject_of
 from .policy import Policy
 
 EXIT = {"allow": 0, "deny": 2, "require_approval": 3}
@@ -92,9 +92,9 @@ def cmd_proxy(args: argparse.Namespace) -> int:
         if not line.strip():
             continue
         try:
-            msg = json.loads(line)
-        except json.JSONDecodeError as exc:
-            _proxy_error(None, -32700, f"Parse error: {exc.msg}")
+            msg = strict_json(line)
+        except ValueError as exc:
+            _proxy_error(None, -32700, f"Parse error: {exc}")
             continue
 
         if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":

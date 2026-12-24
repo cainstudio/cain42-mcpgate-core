@@ -30,3 +30,30 @@ def test_gateway_key_alone_is_not_a_default(tmp_path):
         with pytest.raises(ValueError): make()
         with pytest.raises(ValueError): make(approver_keys={}, gateway_signs=True)
         make(gateway_signs=True)
+
+
+BAD = ['{"jsonrpc":"2.0","id":1,"method":"tools/call","method":"ping"}', '{"a":{"b":1,"b":2}}', '{"a":NaN}', "[" * 200000]
+
+
+@pytest.mark.parametrize("text", BAD)
+def test_json_with_two_readings_is_refused(text):
+    from mcpgate.message import strict_json
+    with pytest.raises(ValueError): strict_json(text)
+
+
+@pytest.mark.parametrize("text", BAD)
+def test_stdio_gateway_never_forwards_it(text, tmp_path):
+    import io, json, sys
+    from mcpgate.gateway import StdioGateway
+    got = tmp_path / "got"; code = f"import sys\nfor l in sys.stdin: open({str(got)!r},'a').write(l)"
+    out = io.StringIO(); policy = Policy.from_dict({"version": "1", "name": "t", "default": "allow", "rules": []})
+    StdioGateway(policy, [sys.executable, "-c", code], stdin=io.StringIO(text + "\n"), stdout=out).run()
+    assert not got.exists() and json.loads(out.getvalue().splitlines()[0])["error"]["code"] == -32700
+
+
+@pytest.mark.parametrize("name,text", [("p.json", '{"version":"1","name":"t","default":"deny","default":"allow","rules":[]}'),
+                                       ("p.yaml", "version: '1'\nname: t\ndefault: deny\ndefault: allow\nrules: []\n")])
+def test_policy_with_repeated_key_is_refused(name, text, tmp_path):
+    if name.endswith("yaml"): pytest.importorskip("yaml")
+    (tmp_path / name).write_text(text)
+    with pytest.raises(ValueError): Policy.load(tmp_path / name)

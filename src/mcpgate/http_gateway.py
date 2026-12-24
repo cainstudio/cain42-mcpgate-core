@@ -21,7 +21,7 @@ from .engine import seal_receipt
 from .enforcement import enforce_tool_call
 from .gateway import jsonrpc_error
 from .identity import Authenticator, AuthenticationError, RejectAllAuthenticator
-from .message import MethodRefused, classify
+from .message import MethodRefused, classify, strict_json
 from .policy import Policy
 
 MAX_MESSAGE_BYTES = 1024 * 1024
@@ -66,9 +66,9 @@ class UpstreamProcess:
                 self._messages.put(UpstreamError("upstream response exceeded size limit"))
                 return
             try:
-                message = json.loads(line)
-            except json.JSONDecodeError as exc:
-                self._messages.put(UpstreamError(f"upstream returned invalid JSON: {exc.msg}"))
+                message = strict_json(line)
+            except ValueError as exc:
+                self._messages.put(UpstreamError(f"upstream returned invalid JSON: {exc}"))
                 return
             if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
                 self._messages.put(UpstreamError("upstream returned invalid JSON-RPC"))
@@ -441,8 +441,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._error(HTTPStatus.BAD_REQUEST, None, -32600, "invalid or oversized request")
             return None
         try:
-            payload = json.loads(self.rfile.read(size))
-        except json.JSONDecodeError:
+            payload = strict_json(self.rfile.read(size))
+        except ValueError:
             self._error(HTTPStatus.BAD_REQUEST, None, -32700, "parse error")
             return None
         if not isinstance(payload, dict) or payload.get("jsonrpc") != "2.0":

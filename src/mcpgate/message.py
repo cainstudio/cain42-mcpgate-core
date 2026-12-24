@@ -6,6 +6,7 @@ a call that MCPGate did not evaluate.
 """
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from typing import Any
@@ -74,6 +75,27 @@ def tool_call_parts(params: Any) -> tuple[str, dict[str, Any]]:
         raise ValueError("Invalid params: arguments must be an object")
     _check_nested(arguments, "arguments")
     return tool, arguments
+
+
+def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    found = dict(pairs)
+    if len(found) != len(pairs):
+        raise ValueError("duplicate key")
+    return found
+
+
+def _constant(name: str) -> Any:
+    raise ValueError(f"{name} is not JSON")
+
+
+def strict_json(text: str | bytes) -> Any:
+    """Parse JSON that has only one reading. Two parsers may pick different values for a repeated key.
+
+    Raises ValueError for repeated keys, NaN, Infinity, bad UTF-8 and nesting that is too deep."""
+    try:
+        return json.loads(text, object_pairs_hook=_pairs, parse_constant=_constant)
+    except RecursionError:
+        raise ValueError("nested too deeply") from None
 
 
 def classify(message: dict[str, Any]) -> str:

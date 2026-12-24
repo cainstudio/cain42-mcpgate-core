@@ -6,6 +6,7 @@ Answers the third Grokbot audit (24 December 2026). Fixed and tested by CAIN; no
 
 - **Breaking (MG-17).** `ApprovalStore` and `SQLiteApprovalStore` need `approver_keys`. The old mode, in which the gateway key can create approvals, must be chosen with `gateway_signs=True`.
 - **Breaking (MG-06, MG-07).** The strictest matching rule wins, so an allow rule above a deny rule no longer switches it off. A deny for `*` without conditions still works as a fallback.
+- **MG3-09.** Messages and policies with a repeated key, `NaN` or extreme nesting are refused. A repeated `method` key could be read differently by the upstream.
 - Invisible characters inside a path no longer hide it from a deny rule.
 
 ## 0.3.0

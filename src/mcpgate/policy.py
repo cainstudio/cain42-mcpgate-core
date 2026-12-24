@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import fnmatch
-import json
 import posixpath
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
 from urllib.parse import unquote
+
+from .message import strict_json
 
 ACTIONS = {"allow", "deny", "require_approval"}
 
@@ -20,9 +21,18 @@ def _load_yaml_or_json(text: str, path: Path) -> dict[str, Any]:
             raise ValueError(
                 f"YAML policy {path} requires PyYAML. Install with: pip install cain42-mcpgate-core[yaml]"
             ) from e
-        data = yaml.safe_load(text)
+
+        class Strict(yaml.SafeLoader):
+            """Refuse repeated keys: YAML would silently keep the last one."""
+            def construct_mapping(self, node, deep=False):
+                keys = [self.construct_object(key, deep=True) for key, _ in node.value if key.tag != "tag:yaml.org,2002:merge"]
+                if any(keys.count(key) > 1 for key in keys):
+                    raise ValueError(f"Policy {path} repeats a key")
+                return super().construct_mapping(node, deep)
+
+        data = yaml.load(text, Loader=Strict)
     else:
-        data = json.loads(text)
+        data = strict_json(text)
     if not isinstance(data, dict):
         raise ValueError("Policy must be a JSON/YAML object")
     return data

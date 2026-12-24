@@ -12,7 +12,7 @@ from .access import Principal
 from .approval import ApprovalStore
 from .engine import seal_receipt
 from .enforcement import enforce_tool_call
-from .message import MethodRefused, classify
+from .message import MethodRefused, classify, strict_json
 from .policy import Policy
 
 
@@ -74,8 +74,8 @@ class StdioGateway:
             if not line.strip():
                 continue
             try:
-                message = json.loads(line)
-            except json.JSONDecodeError:
+                message = strict_json(line)
+            except ValueError:
                 self._emit(jsonrpc_error(None, -32603, "Upstream returned invalid JSON"))
                 continue
             if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
@@ -132,9 +132,9 @@ class StdioGateway:
                 if not raw_line.strip():
                     continue
                 try:
-                    message = json.loads(raw_line)
-                except json.JSONDecodeError as exc:
-                    self._emit(jsonrpc_error(None, -32700, f"Parse error: {exc.msg}"))
+                    message = strict_json(raw_line)
+                except ValueError as exc:
+                    self._emit(jsonrpc_error(None, -32700, f"Parse error: {exc}"))
                     continue
                 if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
                     request_id = message.get("id") if isinstance(message, dict) else None
