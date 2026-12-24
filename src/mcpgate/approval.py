@@ -75,15 +75,18 @@ def approval_statement(approval: Approval, approver: str) -> bytes:
 class ApprovalStore:
     """Approval authority with fail-closed state transitions.
 
-    By default the gateway signs approvals itself (HMAC). Whoever holds the gateway key can then make one, so an
-    approval is only as trustworthy as the gateway. Pass ``approver_keys`` ((tenant, subject) -> Ed25519 public key,
-    base64) to require each approver's own signature: the gateway then holds nothing that can create an approval.
-    That needs the ``signatures`` extra.
+    ``approver_keys`` ((tenant, subject) -> Ed25519 public key, base64) is required: each approver signs with their own
+    key, and the gateway holds nothing that can create an approval. That needs the ``signatures`` extra.
+    ``gateway_signs=True`` is the weaker old mode: the gateway signs (HMAC), so whoever holds its key can make an
+    approval. Choose it only for a single-operator setup.
     """
 
-    def __init__(self, signing_key: bytes, *, approver_keys: dict[tuple[str, str], str] | None = None):
+    def __init__(self, signing_key: bytes, *, approver_keys: dict[tuple[str, str], str] | None = None,
+                 gateway_signs: bool = False):
         if not signing_key:
             raise ValueError("approval signing key must not be empty")
+        if (approver_keys is None) is not (gateway_signs is True):
+            raise ValueError("pass approver_keys, or gateway_signs=True to let the gateway key create approvals")
         self._key = signing_key
         self._approver_keys: dict[tuple[str, str], bytes] | None = None
         if approver_keys is not None:
@@ -302,8 +305,9 @@ class ApprovalStore:
 class SQLiteApprovalStore(ApprovalStore):
     """SQLite-backed approval authority with atomic claim and completion."""
 
-    def __init__(self, path: str, signing_key: bytes, *, approver_keys: dict[tuple[str, str], str] | None = None):
-        super().__init__(signing_key, approver_keys=approver_keys)
+    def __init__(self, path: str, signing_key: bytes, *, approver_keys: dict[tuple[str, str], str] | None = None,
+                 gateway_signs: bool = False):
+        super().__init__(signing_key, approver_keys=approver_keys, gateway_signs=gateway_signs)
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._lock = threading.RLock()

@@ -1,7 +1,7 @@
 """A run that skipped, deselected or lost tests must not look like a full pass."""
 import os
 
-MINIMUM = 120  # lower this only together with a reviewed removal of tests
+MINIMUM = 132  # lower this only together with a reviewed removal of tests
 _state = {"deselected": 0, "whole": False}
 
 

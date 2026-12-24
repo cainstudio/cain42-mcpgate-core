@@ -96,6 +96,7 @@ def _spellings(value: str) -> tuple[list[str], bool]:
     clean = False
     for _ in range(8):
         following = unquote(unicodedata.normalize("NFKC", current)).replace("\\", "/")
+        following = "".join(char for char in following if unicodedata.category(char) != "Cf")  # invisible
         if following == current:
             clean = True
             break

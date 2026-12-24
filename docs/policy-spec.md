@@ -9,7 +9,7 @@ A policy is a JSON object (or YAML with PyYAML installed).
 | `version` | string | no | Spec version. Current: `"1"` |
 | `name` | string | no | Human-readable policy name |
 | `default` | string | no | `allow`, `deny`, or `require_approval` (default: `deny`) |
-| `rules` | array | no | Ordered rules (first match wins) |
+| `rules` | array | no | Rules. The strictest match wins: deny, then require_approval, then allow. A deny for `*` without conditions is a fallback |
 
 ## Rule fields
 

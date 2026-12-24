@@ -19,5 +19,5 @@ python3 -m pip install 'cain42-mcpgate-core[yaml]'
 
 ## A request is denied
 
-Run `mcpgate validate`, inspect the ordered rules, and remember that the first matching
-rule wins. A missing match uses the policy default, which should normally be `deny`.
+Run `mcpgate validate` and inspect the rules. The strictest matching rule wins: deny, then
+require_approval, then allow. Order does not matter. A missing match uses the policy default, which should normally be `deny`.

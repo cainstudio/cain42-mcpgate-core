@@ -1,3 +1,9 @@
+# MCPGate Core v0.4.0
+
+Security release with two breaking changes: approval stores need `approver_keys`, and the strictest matching rule wins. See `CHANGELOG.md`. Fixed and tested by CAIN. Nobody outside CAIN has retested it yet.
+
+---
+
 # MCPGate Core v0.3.0
 
 Security release. `v0.1.0`, `v0.2.0-rc1` and `v0.2.0` can be bypassed: a denied tool call reached the upstream when its method was written as `Tools/Call`, and `resources/read` was never checked. Upgrade, then run `mcpgate validate` on your policy, because methods that were forwarded unchecked are now denied until a rule allows them. The full list is in `CHANGELOG.md`.

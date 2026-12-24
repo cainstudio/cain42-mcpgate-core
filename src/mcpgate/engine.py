@@ -38,11 +38,12 @@ def evaluate(policy: Policy, tool: str, args: dict[str, Any] | None = None, *, a
     request = {"tool": tool, "args": args, "actor": actor, "context": context}
     request_hash = _sha256_obj(request)
 
-    matched_rule = None
-    for rule in policy.rules:
-        if rule.matches(tool, args):
-            matched_rule = rule
-            break
+    # The strictest matching rule wins, so an allow rule placed above a deny rule cannot switch it off. Among equally
+    # strict rules the first one is reported. A deny for every tool without conditions is a fallback, like `default`.
+    strict = {"deny": 0, "require_approval": 1, "allow": 2}
+    matches = [rule for rule in policy.rules if rule.matches(tool, args)]
+    specific = [rule for rule in matches if not (rule.action == "deny" and rule.tool == "*" and not rule.when)]
+    matched_rule = min(specific or matches, key=lambda rule: strict.get(rule.action, 0), default=None)
 
     if matched_rule is None:
         decision = policy.default

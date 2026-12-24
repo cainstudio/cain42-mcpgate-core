@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+Answers the third Grokbot audit (24 December 2026). Fixed and tested by CAIN; not yet retested by anyone else.
+
+- **Breaking (MG-17).** `ApprovalStore` and `SQLiteApprovalStore` need `approver_keys`. The old mode, in which the gateway key can create approvals, must be chosen with `gateway_signs=True`.
+- **Breaking (MG-06, MG-07).** The strictest matching rule wins, so an allow rule above a deny rule no longer switches it off. A deny for `*` without conditions still works as a fallback.
+- Invisible characters inside a path no longer hide it from a deny rule.
+
 ## 0.3.0
 
 **Security fixes.** Found by an outside audit of `2b224f6` on 2026-12-22, and by wider probing afterwards. Upgrade before relying on MCPGate.

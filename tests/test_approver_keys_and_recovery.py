@@ -29,8 +29,8 @@ def sign(key, approval, who):
 def make(request, tmp_path):
     def build(keys=None):
         if request.param == "memory":
-            return ApprovalStore(GATEWAY_KEY, approver_keys=keys)
-        return SQLiteApprovalStore(str(tmp_path / "a.db"), GATEWAY_KEY, approver_keys=keys)
+            return ApprovalStore(GATEWAY_KEY, approver_keys=keys, gateway_signs=keys is None)
+        return SQLiteApprovalStore(str(tmp_path / "a.db"), GATEWAY_KEY, approver_keys=keys, gateway_signs=keys is None)
     return build
 
 

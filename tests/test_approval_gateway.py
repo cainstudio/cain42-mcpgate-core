@@ -84,7 +84,7 @@ def test_http_pending_approval_is_non_executable_until_approved(tmp_path):
         "default": "deny",
         "rules": [{"id": "deploy", "tool": "deploy", "action": "require_approval"}],
     })
-    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"approval-key")
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"approval-key", gateway_signs=True)
     seen = tmp_path / "seen.jsonl"
     gateway, thread, requester = _gateway(tmp_path, policy=policy, store=store, seen=seen)
     approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
@@ -141,7 +141,7 @@ def test_approval_binding_expiry_revocation_and_concurrent_claim(tmp_path):
     requester = Principal("requester", tenant="acme")
     approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
     other_tenant = Principal("other", tenant="other", roles=frozenset({"approver"}))
-    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"approval-key")
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"approval-key", gateway_signs=True)
 
     expired = store.create(
         requester, "deploy", {"env": "prod"}, required_role="approver",
@@ -199,7 +199,7 @@ def test_stdio_uses_the_same_approval_boundary(tmp_path):
     })
     requester = Principal("stdio-client", kind="local", tenant="local")
     approver = Principal("operator", tenant="local", roles=frozenset({"approver"}))
-    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"stdio-key")
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"stdio-key", gateway_signs=True)
     context = {
         "method": "tools/call",
         "tenant": "local",

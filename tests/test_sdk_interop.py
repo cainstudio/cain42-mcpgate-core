@@ -166,7 +166,7 @@ def test_official_sdk_http_client_requires_and_uses_approval(tmp_path):
     })
     requester = Principal("sdk-user", tenant="acme")
     approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
-    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"sdk-approval-key")
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"sdk-approval-key", gateway_signs=True)
     gateway = StreamableHTTPGateway(
         policy,
         [sys.executable, str(FIXTURE)],
