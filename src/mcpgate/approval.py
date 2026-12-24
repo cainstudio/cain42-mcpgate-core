@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -14,7 +15,7 @@ from .access import Principal
 
 APPROVAL_STATES = frozenset({
     "PENDING", "APPROVED", "DENIED", "EXPIRED", "REVOKED",
-    "EXECUTING", "EXECUTED", "FAILED",
+    "EXECUTING", "EXECUTED", "FAILED", "UNKNOWN",
 })
 
 
@@ -56,20 +57,45 @@ class Approval:
 
     @property
     def consumed(self) -> bool:
-        return self.state in {"EXECUTING", "EXECUTED", "FAILED"}
+        return self.state in {"EXECUTING", "EXECUTED", "FAILED", "UNKNOWN"}
 
     @property
     def revoked(self) -> bool:
         return self.state == "REVOKED"
 
 
-class ApprovalStore:
-    """Approval authority with fail-closed state transitions."""
+def approval_statement(approval: Approval, approver: str) -> bytes:
+    """The bytes an approver signs: this approval, this exact request (by digest) and their own name."""
+    return _canonical({
+        "purpose": "cain42.mcpgate.approval.v1", "approval_id": approval.approval_id,
+        "digest": approval.digest, "tenant": approval.tenant, "approver": approver,
+    })
 
-    def __init__(self, signing_key: bytes):
+
+class ApprovalStore:
+    """Approval authority with fail-closed state transitions.
+
+    By default the gateway signs approvals itself (HMAC). Whoever holds the gateway key can then make one, so an
+    approval is only as trustworthy as the gateway. Pass ``approver_keys`` ((tenant, subject) -> Ed25519 public key,
+    base64) to require each approver's own signature: the gateway then holds nothing that can create an approval.
+    That needs the ``signatures`` extra.
+    """
+
+    def __init__(self, signing_key: bytes, *, approver_keys: dict[tuple[str, str], str] | None = None):
         if not signing_key:
             raise ValueError("approval signing key must not be empty")
         self._key = signing_key
+        self._approver_keys: dict[tuple[str, str], bytes] | None = None
+        if approver_keys is not None:
+            try:
+                from cryptography.hazmat.primitives.asymmetric import ed25519  # noqa: F401
+            except ImportError as exc:
+                raise ValueError("approver_keys needs: pip install 'cain42-mcpgate-core[signatures]'") from exc
+            self._approver_keys = {who: base64.b64decode(key, validate=True) for who, key in approver_keys.items()}
+            if any(len(key) != 32 for key in self._approver_keys.values()):
+                raise ValueError("an approver key must be a 32-byte Ed25519 public key in base64")
+            if len(set(self._approver_keys.values())) != len(self._approver_keys):
+                raise ValueError("every approver needs their own key")
         self._items: dict[str, Approval] = {}
         self._lock = threading.RLock()
 
@@ -108,14 +134,14 @@ class ApprovalStore:
         with self._lock:
             return self._get(approval_id)
 
-    def approve(self, approval_id: str, approver: Principal) -> Approval:
+    def approve(self, approval_id: str, approver: Principal, *, signature: str | None = None) -> Approval:
         with self._lock:
             approval = self._get(approval_id)
             self._check_live(approval)
             self._check_approver(approval, approver)
             if approval.state != "PENDING":
                 raise PermissionError("approval is not pending")
-            signature = self._sign(approval.approval_id, approval.digest, approver.subject)
+            signature = self._approval_signature(approval, approver.subject, signature)
             updated = Approval(
                 **{**approval.__dict__, "approver": approver.subject,
                    "signature": signature, "state": "APPROVED"}
@@ -154,9 +180,7 @@ class ApprovalStore:
             )
             if principal.tenant != approval.tenant or principal.subject != approval.requester or digest != approval.digest:
                 raise PermissionError("approval does not match this request")
-            if not hmac.compare_digest(
-                approval.signature, self._sign(approval.approval_id, approval.digest, approval.approver)
-            ):
+            if not self._signature_ok(approval, approval.approver, approval.signature):
                 raise PermissionError("approval signature is invalid")
             updated = Approval(**{**approval.__dict__, "state": "EXECUTING"})
             self._items[approval_id] = updated
@@ -196,6 +220,35 @@ class ApprovalStore:
             self._items[approval_id] = updated
             return updated
 
+    def executing(self) -> list[Approval]:
+        """Approvals whose execution never reported back, for example after a crash. An operator settles each one."""
+        with self._lock:
+            return [a for a in self._all() if a.state == "EXECUTING"]
+
+    def resolve(self, approval_id: str, operator: Principal, *, outcome: str = "UNKNOWN") -> Approval:
+        """Settle an interrupted execution after checking what really happened: EXECUTED, FAILED or UNKNOWN.
+
+        It never becomes usable again, whatever the outcome: the action may have run. To repeat it, ask for a new
+        approval. The operator needs the approver role and must not be the requester. Call this only when no gateway
+        is still running the request.
+        """
+        if outcome not in {"EXECUTED", "FAILED", "UNKNOWN"}:
+            raise ValueError("outcome must be EXECUTED, FAILED or UNKNOWN")
+        with self._lock:
+            approval = self._get(approval_id)
+            self._check_approver(approval, operator)
+            if approval.state != "EXECUTING":
+                raise PermissionError("approval is not executing")
+            return self._settle(approval, outcome)
+
+    def _all(self) -> list[Approval]:
+        return list(self._items.values())
+
+    def _settle(self, approval: Approval, outcome: str) -> Approval:
+        updated = Approval(**{**approval.__dict__, "state": outcome})
+        self._items[approval.approval_id] = updated
+        return updated
+
     @staticmethod
     def _check_approver(approval: Approval, approver: Principal) -> None:
         if approver.is_expired() or approver.tenant != approval.tenant:
@@ -219,6 +272,25 @@ class ApprovalStore:
                 )
             raise PermissionError("approval expired")
 
+    def _signature_ok(self, approval: Approval, approver: str, signature: str) -> bool:
+        if self._approver_keys is None:
+            return hmac.compare_digest(signature, self._sign(approval.approval_id, approval.digest, approver))
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        try:
+            key = Ed25519PublicKey.from_public_bytes(self._approver_keys[(approval.tenant, approver)])
+            key.verify(base64.b64decode(signature, validate=True), approval_statement(approval, approver))
+        except (KeyError, ValueError, InvalidSignature):
+            return False
+        return True
+
+    def _approval_signature(self, approval: Approval, approver: str, signature: str | None) -> str:
+        if self._approver_keys is None:
+            return self._sign(approval.approval_id, approval.digest, approver)
+        if not isinstance(signature, str) or not self._signature_ok(approval, approver, signature):
+            raise PermissionError("the approver's own signature is missing or invalid")
+        return signature
+
     def _sign(self, approval_id: str, digest: str, approver: str) -> str:
         return hmac.new(
             self._key,
@@ -230,8 +302,8 @@ class ApprovalStore:
 class SQLiteApprovalStore(ApprovalStore):
     """SQLite-backed approval authority with atomic claim and completion."""
 
-    def __init__(self, path: str, signing_key: bytes):
-        super().__init__(signing_key)
+    def __init__(self, path: str, signing_key: bytes, *, approver_keys: dict[tuple[str, str], str] | None = None):
+        super().__init__(signing_key, approver_keys=approver_keys)
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._lock = threading.RLock()
@@ -267,6 +339,19 @@ class SQLiteApprovalStore(ApprovalStore):
             "ELSE 'PENDING' END"
         )
         self._db.commit()
+
+    def _all(self) -> list[Approval]:
+        return [self._from_row(row) for row in self._db.execute("SELECT * FROM approvals")]
+
+    def _settle(self, approval: Approval, outcome: str) -> Approval:
+        changed = self._db.execute(
+            "UPDATE approvals SET state = ? WHERE approval_id = ? AND state = 'EXECUTING'",
+            (outcome, approval.approval_id),
+        )
+        self._db.commit()
+        if changed.rowcount != 1:
+            raise PermissionError("approval is not executing")
+        return self._get(approval.approval_id)
 
     def close(self) -> None:
         with self._lock:
@@ -337,7 +422,7 @@ class SQLiteApprovalStore(ApprovalStore):
             self._db.commit()
         return approval
 
-    def approve(self, approval_id: str, approver: Principal) -> Approval:
+    def approve(self, approval_id: str, approver: Principal, *, signature: str | None = None) -> Approval:
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
@@ -346,7 +431,7 @@ class SQLiteApprovalStore(ApprovalStore):
                 self._check_approver(approval, approver)
                 if approval.state != "PENDING":
                     raise PermissionError("approval is not pending")
-                signature = self._sign(approval.approval_id, approval.digest, approver.subject)
+                signature = self._approval_signature(approval, approver.subject, signature)
                 updated = self._db.execute(
                     "UPDATE approvals SET approver = ?, signature = ?, state = 'APPROVED' "
                     "WHERE approval_id = ? AND state = 'PENDING'",
@@ -401,9 +486,7 @@ class SQLiteApprovalStore(ApprovalStore):
                 )
                 if principal.tenant != approval.tenant or principal.subject != approval.requester or digest != approval.digest:
                     raise PermissionError("approval does not match this request")
-                if not hmac.compare_digest(
-                    approval.signature, self._sign(approval.approval_id, approval.digest, approval.approver)
-                ):
+                if not self._signature_ok(approval, approval.approver, approval.signature):
                     raise PermissionError("approval signature is invalid")
                 updated = self._db.execute(
                     "UPDATE approvals SET consumed = 1, state = 'EXECUTING' "

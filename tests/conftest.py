@@ -1,7 +1,7 @@
 """A run that skipped, deselected or lost tests must not look like a full pass."""
 import os
 
-MINIMUM = 109  # lower this only together with a reviewed removal of tests
+MINIMUM = 120  # lower this only together with a reviewed removal of tests
 _state = {"deselected": 0, "whole": False}
 
 
@@ -20,7 +20,7 @@ def pytest_sessionfinish(session, exitstatus):
     lost = whole and session.testscollected + _state["deselected"] < MINIMUM
     problems = []
     if skipped and os.environ.get("MCPGATE_ALLOW_SKIPS") != "1":
-        problems.append(f'{skipped} test(s) skipped; run: pip install -e ".[mcp]" (or set MCPGATE_ALLOW_SKIPS=1)')
+        problems.append(f'{skipped} test(s) skipped; run: pip install -e ".[mcp,signatures]" (or set MCPGATE_ALLOW_SKIPS=1)')
     if lost:
         problems.append(f"only {session.testscollected} tests collected, expected at least {MINIMUM}")
     if problems:

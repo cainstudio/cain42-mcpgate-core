@@ -92,7 +92,7 @@ jobs:
       - name: Install test and build tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest build twine mcp==2.4.0
+          python -m pip install pytest build twine mcp==2.4.0 "cryptography>=42"
           python -c "import build, pytest, twine"
 
       - name: Run release acceptance tests

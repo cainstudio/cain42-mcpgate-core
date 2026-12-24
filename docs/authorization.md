@@ -34,7 +34,16 @@ and atomically claims an approved action for one execution. States include
 pending, approved, denied, expired, revoked, executing, executed, and failed.
 Both variants bind the exact requester, tenant, tool arguments, policy context,
 and execution nonce; reject self-approval; require an independent role-bearing
-approver; and sign the approval with an HMAC key. SQLite is single-node, not a
+approver; and sign the approval with an HMAC key. That key belongs to the
+gateway, so its holder could make an approval. To rule that out, pass
+`approver_keys={("acme", "operator"): "<Ed25519 public key, base64>"}`: the
+approver signs `approval_statement(approval, "operator")` with their own private
+key, passes it as `approve(..., signature=...)`, and it is checked again when the
+action is claimed.
+
+After a crash, `store.executing()` lists actions whose outcome is not known.
+Check what happened, then call `store.resolve(id, operator, outcome="EXECUTED")`,
+`"FAILED"` or `"UNKNOWN"`. A settled approval cannot be used again. SQLite is single-node, not a
 shared multi-node approval queue. Multi-approver workflows, a public approver
 control plane, and shared production database support remain future work.
 

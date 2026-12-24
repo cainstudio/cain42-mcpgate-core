@@ -215,10 +215,10 @@ class StreamableHTTPGateway:
         }
         self._record(seal_receipt(completion))
 
-    def approve_approval(self, approval_id: str, approver: Principal):
+    def approve_approval(self, approval_id: str, approver: Principal, *, signature: str | None = None):
         if self.approval_store is None:
             raise PermissionError("approval authority is not configured")
-        approval = self.approval_store.approve(approval_id, approver)
+        approval = self.approval_store.approve(approval_id, approver, signature=signature)
         self._record(seal_receipt({
             "type": "cain42.mcpgate.approval.v1",
             "approval": {

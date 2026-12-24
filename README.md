@@ -38,6 +38,8 @@ The current verified evolution milestone is
 
 ## Installation
 
+> **Security notice, 24 December 2026.** Releases `v0.1.0`, `v0.2.0-rc1` and `v0.2.0` have known bypasses (see [CHANGELOG.md](CHANGELOG.md), 0.3.0). Do not use them as a security control. The fixes are in the source on `main`, version 0.3.0. They were tested by CAIN only.
+
 ### Stable release
 
 The stable public distribution channel is GitHub Releases. The latest stable
@@ -158,9 +160,9 @@ Read [`docs/limitations.md`](docs/limitations.md) and
 ## Validation
 
 ```bash
-pip install pytest "mcp==2.4.0"
+pip install pytest "mcp==2.4.0" "cryptography>=42"
 ./verify.sh --expect-commit <sha you got from outside this repository>
-# file hashes, commit and all 109 tests; a skipped or missing test is a failure
+# file hashes, commit and all 120 tests; a skipped or missing test is a failure
 ```
 
 ## Status and license

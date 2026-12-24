@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 **Security fixes.** Found by an outside audit of `2b224f6` on 2026-12-22, and by wider probing afterwards. Upgrade before relying on MCPGate.
 
@@ -11,6 +11,11 @@
 - `policies/examples/safe-dev.json` allowed reading `.env`, because the broad allow came before the deny. Denies come first now.
 - `verify_receipt` accepted receipts anyone could make. Set `MCPGATE_RECEIPT_KEY_FILE` (32 bytes or more) to sign receipts with HMAC-SHA256. **`verify_receipt` is now true only for signed receipts**; `check_receipt` tells authentic, unsigned and invalid apart.
 - A test run with skipped or missing tests now fails, and `verify.sh` checks hashes, commit and the full suite.
+
+- Approvals can require each approver's own Ed25519 signature (`approver_keys`, extra `signatures`). Without it the gateway signs approvals itself, and whoever holds the gateway key can make one.
+- An approval left `EXECUTING` by a crash can now be found (`executing()`) and settled (`resolve()`). It never becomes usable again.
+
+**0.1.0 and 0.2.0 have these defects and will not be patched.** Use 0.3.0.
 
 Other changes:
 
