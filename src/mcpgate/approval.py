@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import hmac
 import json
 import secrets
 import sqlite3
@@ -77,28 +76,21 @@ class ApprovalStore:
 
     ``approver_keys`` ((tenant, subject) -> Ed25519 public key, base64) is required: each approver signs with their own
     key, and the gateway holds nothing that can create an approval. That needs the ``signatures`` extra.
-    ``gateway_signs=True`` is the weaker old mode: the gateway signs (HMAC), so whoever holds its key can make an
-    approval. Choose it only for a single-operator setup.
+    There is no mode in which the gateway signs. ``signing_key`` is not used any more; it stays so old calls still parse.
     """
 
-    def __init__(self, signing_key: bytes, *, approver_keys: dict[tuple[str, str], str] | None = None,
-                 gateway_signs: bool = False):
-        if not signing_key:
-            raise ValueError("approval signing key must not be empty")
-        if (approver_keys is None) is not (gateway_signs is True):
-            raise ValueError("pass approver_keys, or gateway_signs=True to let the gateway key create approvals")
-        self._key = signing_key
-        self._approver_keys: dict[tuple[str, str], bytes] | None = None
-        if approver_keys is not None:
-            try:
-                from cryptography.hazmat.primitives.asymmetric import ed25519  # noqa: F401
-            except ImportError as exc:
-                raise ValueError("approver_keys needs: pip install 'cain42-mcpgate-core[signatures]'") from exc
-            self._approver_keys = {who: base64.b64decode(key, validate=True) for who, key in approver_keys.items()}
-            if any(len(key) != 32 for key in self._approver_keys.values()):
-                raise ValueError("an approver key must be a 32-byte Ed25519 public key in base64")
-            if len(set(self._approver_keys.values())) != len(self._approver_keys):
-                raise ValueError("every approver needs their own key")
+    def __init__(self, signing_key: bytes | None = None, *, approver_keys: dict[tuple[str, str], str] | None = None):
+        if not isinstance(approver_keys, dict) or not approver_keys:
+            raise ValueError("approver_keys is required: every approver signs with their own key")
+        try:
+            from cryptography.hazmat.primitives.asymmetric import ed25519  # noqa: F401
+        except ImportError as exc:
+            raise ValueError("approvals need: pip install 'cain42-mcpgate-core[signatures]'") from exc
+        self._approver_keys = {who: base64.b64decode(key, validate=True) for who, key in approver_keys.items()}
+        if any(len(key) != 32 for key in self._approver_keys.values()):
+            raise ValueError("an approver key must be a 32-byte Ed25519 public key in base64")
+        if len(set(self._approver_keys.values())) != len(self._approver_keys):
+            raise ValueError("every approver needs their own key")
         self._items: dict[str, Approval] = {}
         self._lock = threading.RLock()
 
@@ -276,8 +268,6 @@ class ApprovalStore:
             raise PermissionError("approval expired")
 
     def _signature_ok(self, approval: Approval, approver: str, signature: str) -> bool:
-        if self._approver_keys is None:
-            return hmac.compare_digest(signature, self._sign(approval.approval_id, approval.digest, approver))
         from cryptography.exceptions import InvalidSignature
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
         try:
@@ -288,26 +278,16 @@ class ApprovalStore:
         return True
 
     def _approval_signature(self, approval: Approval, approver: str, signature: str | None) -> str:
-        if self._approver_keys is None:
-            return self._sign(approval.approval_id, approval.digest, approver)
         if not isinstance(signature, str) or not self._signature_ok(approval, approver, signature):
             raise PermissionError("the approver's own signature is missing or invalid")
         return signature
-
-    def _sign(self, approval_id: str, digest: str, approver: str) -> str:
-        return hmac.new(
-            self._key,
-            _canonical({"approval_id": approval_id, "digest": digest, "approver": approver}),
-            hashlib.sha256,
-        ).hexdigest()
 
 
 class SQLiteApprovalStore(ApprovalStore):
     """SQLite-backed approval authority with atomic claim and completion."""
 
-    def __init__(self, path: str, signing_key: bytes, *, approver_keys: dict[tuple[str, str], str] | None = None,
-                 gateway_signs: bool = False):
-        super().__init__(signing_key, approver_keys=approver_keys, gateway_signs=gateway_signs)
+    def __init__(self, path: str, signing_key: bytes | None = None, *, approver_keys: dict[tuple[str, str], str] | None = None):
+        super().__init__(signing_key, approver_keys=approver_keys)
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._lock = threading.RLock()

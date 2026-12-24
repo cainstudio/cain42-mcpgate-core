@@ -14,6 +14,7 @@ from mcpgate.http_gateway import StreamableHTTPGateway
 from mcpgate.gateway import StdioGateway
 from mcpgate.identity import StaticBearerAuthenticator
 from mcpgate.policy import Policy
+from approvers import KEYS, approve, signed
 
 
 def _request(port, payload, *, token="secret", session=None, protocol=None):
@@ -84,7 +85,7 @@ def test_http_pending_approval_is_non_executable_until_approved(tmp_path):
         "default": "deny",
         "rules": [{"id": "deploy", "tool": "deploy", "action": "require_approval"}],
     })
-    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"approval-key", gateway_signs=True)
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), approver_keys=KEYS)
     seen = tmp_path / "seen.jsonl"
     gateway, thread, requester = _gateway(tmp_path, policy=policy, store=store, seen=seen)
     approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
@@ -100,7 +101,7 @@ def test_http_pending_approval_is_non_executable_until_approved(tmp_path):
         assert store.get(approval_id).state == "PENDING"
         assert not seen.exists() or seen.read_text() == ""
 
-        gateway.approve_approval(approval_id, approver)
+        gateway.approve_approval(approval_id, approver, signature=signed(store, approval_id, approver))
         approved_call = {
             **call,
             "id": 3,
@@ -141,7 +142,7 @@ def test_approval_binding_expiry_revocation_and_concurrent_claim(tmp_path):
     requester = Principal("requester", tenant="acme")
     approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
     other_tenant = Principal("other", tenant="other", roles=frozenset({"approver"}))
-    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"approval-key", gateway_signs=True)
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), approver_keys=KEYS)
 
     expired = store.create(
         requester, "deploy", {"env": "prod"}, required_role="approver",
@@ -150,13 +151,13 @@ def test_approval_binding_expiry_revocation_and_concurrent_claim(tmp_path):
     import time
     time.sleep(0.01)
     with pytest.raises(PermissionError, match="expired"):
-        store.approve(expired.approval_id, approver)
+        approve(store, expired.approval_id, approver)
     assert store.get(expired.approval_id).state == "EXPIRED"
 
     revoked = store.create(requester, "deploy", {"env": "prod"}, required_role="approver")
     store.revoke(revoked.approval_id)
     with pytest.raises(PermissionError):
-        store.approve(revoked.approval_id, approver)
+        approve(store, revoked.approval_id, approver)
 
     denied = store.create(requester, "deploy", {"env": "prod"}, required_role="approver")
     store.deny(denied.approval_id, approver)
@@ -166,8 +167,8 @@ def test_approval_binding_expiry_revocation_and_concurrent_claim(tmp_path):
 
     bound = store.create(requester, "deploy", {"env": "prod"}, required_role="approver")
     with pytest.raises(PermissionError):
-        store.approve(bound.approval_id, other_tenant)
-    store.approve(bound.approval_id, approver)
+        approve(store, bound.approval_id, other_tenant)
+    approve(store, bound.approval_id, approver)
     with pytest.raises(PermissionError):
         store.claim(bound.approval_id, requester, "deploy", {"env": "staging"})
 
@@ -199,7 +200,7 @@ def test_stdio_uses_the_same_approval_boundary(tmp_path):
     })
     requester = Principal("stdio-client", kind="local", tenant="local")
     approver = Principal("operator", tenant="local", roles=frozenset({"approver"}))
-    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"stdio-key", gateway_signs=True)
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), approver_keys=KEYS)
     context = {
         "method": "tools/call",
         "tenant": "local",
@@ -212,7 +213,7 @@ def test_stdio_uses_the_same_approval_boundary(tmp_path):
         requester, "deploy", {"env": "prod"}, required_role="approver",
         policy_context=context,
     )
-    store.approve(approval.approval_id, approver)
+    approve(store, approval.approval_id, approver)
     seen = tmp_path / "seen.jsonl"
     server = tmp_path / "upstream.py"
     server.write_text(

@@ -4,6 +4,7 @@ import pytest
 
 from mcpgate.access import AuthorizationRequest, Authorizer, Grant, Principal
 from mcpgate.approval import ApprovalStore, SQLiteApprovalStore
+from approvers import KEYS, approve
 
 
 def test_authorizer_requires_role_attribute_and_tenant():
@@ -32,11 +33,11 @@ def test_expired_identity_is_denied():
 def test_approval_requires_independent_approver_and_is_single_use():
     requester = Principal("agent", kind="agent", tenant="acme")
     approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
-    store = ApprovalStore(b"test-key", gateway_signs=True)
+    store = ApprovalStore(approver_keys=KEYS)
     approval = store.create(requester, "deploy", {"env": "prod"}, required_role="approver")
     with pytest.raises(PermissionError):
-        store.approve(approval.approval_id, requester)
-    store.approve(approval.approval_id, approver)
+        approve(store, approval.approval_id, requester)
+    approve(store, approval.approval_id, approver)
     store.consume(approval.approval_id, requester, "deploy", {"env": "prod"})
     with pytest.raises(PermissionError):
         store.consume(approval.approval_id, requester, "deploy", {"env": "prod"})
@@ -45,9 +46,9 @@ def test_approval_requires_independent_approver_and_is_single_use():
 def test_approval_binds_exact_arguments_and_tenant():
     requester = Principal("agent", kind="agent", tenant="acme")
     approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
-    store = ApprovalStore(b"test-key", gateway_signs=True)
+    store = ApprovalStore(approver_keys=KEYS)
     approval = store.create(requester, "delete", {"id": 1}, required_role="approver")
-    store.approve(approval.approval_id, approver)
+    approve(store, approval.approval_id, approver)
     with pytest.raises(PermissionError):
         store.consume(approval.approval_id, requester, "delete", {"id": 2})
 
@@ -56,12 +57,12 @@ def test_sqlite_approval_store_recovers_after_restart(tmp_path):
     path = str(tmp_path / "approvals.db")
     requester = Principal("agent", kind="agent", tenant="acme")
     approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
-    first = SQLiteApprovalStore(path, b"test-key", gateway_signs=True)
+    first = SQLiteApprovalStore(path, approver_keys=KEYS)
     approval = first.create(requester, "deploy", {"env": "prod"}, required_role="approver")
     first.close()
 
-    second = SQLiteApprovalStore(path, b"test-key", gateway_signs=True)
-    second.approve(approval.approval_id, approver)
+    second = SQLiteApprovalStore(path, approver_keys=KEYS)
+    approve(second, approval.approval_id, approver)
     consumed = second.consume(approval.approval_id, requester, "deploy", {"env": "prod"})
     assert consumed.consumed is True
     second.close()
@@ -70,12 +71,12 @@ def test_sqlite_approval_store_recovers_after_restart(tmp_path):
 def test_approval_binds_policy_context_and_supports_revocation():
     requester = Principal("agent", tenant="acme")
     approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
-    store = ApprovalStore(b"test-key", gateway_signs=True)
+    store = ApprovalStore(approver_keys=KEYS)
     approval = store.create(
         requester, "deploy", {"env": "prod"}, required_role="approver",
         policy_context={"policy": "v2"},
     )
-    store.approve(approval.approval_id, approver)
+    approve(store, approval.approval_id, approver)
     with pytest.raises(PermissionError):
         store.consume(
             approval.approval_id, requester, "deploy", {"env": "prod"},

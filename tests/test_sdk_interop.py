@@ -13,6 +13,7 @@ from mcpgate.approval import SQLiteApprovalStore
 from mcpgate.http_gateway import StreamableHTTPGateway
 from mcpgate.identity import StaticBearerAuthenticator
 from mcpgate.policy import Policy
+from approvers import KEYS, signed
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "official_sdk_server.py"
@@ -166,7 +167,7 @@ def test_official_sdk_http_client_requires_and_uses_approval(tmp_path):
     })
     requester = Principal("sdk-user", tenant="acme")
     approver = Principal("operator", tenant="acme", roles=frozenset({"approver"}))
-    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), b"sdk-approval-key", gateway_signs=True)
+    store = SQLiteApprovalStore(str(tmp_path / "approvals.db"), approver_keys=KEYS)
     gateway = StreamableHTTPGateway(
         policy,
         [sys.executable, str(FIXTURE)],
@@ -192,7 +193,7 @@ def test_official_sdk_http_client_requires_and_uses_approval(tmp_path):
                     assert raised.value.code == -32001
                     approval_id = raised.value.data["approval"]["approval_id"]
                     assert store.get(approval_id).state == "PENDING"
-                    gateway.approve_approval(approval_id, approver)
+                    gateway.approve_approval(approval_id, approver, signature=signed(store, approval_id, approver))
                     result = await client.call_tool(
                         "add", {"a": 2, "b": 3},
                         meta={"mcpgate": {"approval_id": approval_id}},

@@ -25,11 +25,15 @@ def test_approval_beats_allow_and_fallback_deny_does_not_block_everything():
     assert decide([ALLOW, rest], "write_file", {}, default="allow") == "deny"
 
 
-def test_gateway_key_alone_is_not_a_default(tmp_path):
-    for make in (lambda **k: ApprovalStore(b"k", **k), lambda **k: SQLiteApprovalStore(str(tmp_path / "a.db"), b"k", **k)):
-        with pytest.raises(ValueError): make()
-        with pytest.raises(ValueError): make(approver_keys={}, gateway_signs=True)
-        make(gateway_signs=True)
+def test_no_way_to_let_the_gateway_sign(tmp_path):
+    from approvers import KEYS
+    path = str(tmp_path / "a.db")
+    for make in (lambda **k: ApprovalStore(b"k", **k), lambda **k: SQLiteApprovalStore(path, b"k", **k)):
+        for bad in ({}, {"approver_keys": {}}, {"approver_keys": None}):
+            with pytest.raises(ValueError): make(**bad)
+        with pytest.raises(TypeError): make(gateway_signs=True)
+        with pytest.raises(TypeError): make(approver_keys=KEYS, gateway_signs=True)
+        assert not hasattr(make(approver_keys=KEYS), "_sign")
 
 
 BAD = ['{"jsonrpc":"2.0","id":1,"method":"tools/call","method":"ping"}', '{"a":{"b":1,"b":2}}', '{"a":NaN}', "[" * 200000]

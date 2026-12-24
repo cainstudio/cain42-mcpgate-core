@@ -34,12 +34,10 @@ and atomically claims an approved action for one execution. States include
 pending, approved, denied, expired, revoked, executing, executed, and failed.
 Both variants bind the exact requester, tenant, tool arguments, policy context,
 and execution nonce; reject self-approval; require an independent role-bearing
-approver; and sign the approval with an HMAC key. That key belongs to the
-gateway, so its holder could make an approval. To rule that out, pass
-`approver_keys={("acme", "operator"): "<Ed25519 public key, base64>"}`: the
-approver signs `approval_statement(approval, "operator")` with their own private
-key, passes it as `approve(..., signature=...)`, and it is checked again when the
-action is claimed.
+approver. Pass `approver_keys={("acme", "operator"): "<Ed25519 public key, base64>"}`.
+The approver signs `approval_statement(approval, "operator")` with their own private
+key and passes it as `approve(..., signature=...)`. It is checked again when the
+action is claimed. The gateway holds no key that can create an approval.
 
 After a crash, `store.executing()` lists actions whose outcome is not known.
 Check what happened, then call `store.resolve(id, operator, outcome="EXECUTED")`,

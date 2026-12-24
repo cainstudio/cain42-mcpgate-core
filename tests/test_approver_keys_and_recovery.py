@@ -1,11 +1,13 @@
 """Second audit, MG-17 (who can make an approval) and MG-20 (an approval left executing by a crash)."""
 import base64
+import hmac
 from dataclasses import replace
 
 import pytest
 
 from mcpgate.access import Principal
 from mcpgate.approval import ApprovalStore, SQLiteApprovalStore, approval_statement
+from approvers import KEYS, approve
 
 pytest.importorskip("cryptography")
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
@@ -29,8 +31,8 @@ def sign(key, approval, who):
 def make(request, tmp_path):
     def build(keys=None):
         if request.param == "memory":
-            return ApprovalStore(GATEWAY_KEY, approver_keys=keys, gateway_signs=keys is None)
-        return SQLiteApprovalStore(str(tmp_path / "a.db"), GATEWAY_KEY, approver_keys=keys, gateway_signs=keys is None)
+            return ApprovalStore(GATEWAY_KEY, approver_keys=keys or KEYS)
+        return SQLiteApprovalStore(str(tmp_path / "a.db"), GATEWAY_KEY, approver_keys=keys or KEYS)
     return build
 
 
@@ -44,7 +46,7 @@ def test_own_signature_is_required_and_bound(make):
     one, two = ask(store), ask(store, {"env": "test"})
     stranger, _ = person()
     for bad in (None, "", "%%%", sign(stranger, one, "bob"), sign(bob, two, "bob"), sign(bob, one, "eve"),
-                store._sign(one.approval_id, one.digest, "bob")):
+                hmac.new(GATEWAY_KEY, one.digest.encode(), "sha256").hexdigest()):
         with pytest.raises(PermissionError):
             store.approve(one.approval_id, BOB, signature=bad)
     with pytest.raises(PermissionError):
@@ -60,7 +62,7 @@ def test_gateway_key_holder_cannot_write_an_approval_into_the_store(tmp_path):
     store = SQLiteApprovalStore(str(tmp_path / "a.db"), GATEWAY_KEY, approver_keys={("acme", "bob"): public})
     item = ask(store)
     store._db.execute("UPDATE approvals SET state='APPROVED', approver='bob', signature=? WHERE approval_id=?",
-                      (store._sign(item.approval_id, item.digest, "bob"), item.approval_id))
+                      (hmac.new(GATEWAY_KEY, item.digest.encode(), "sha256").hexdigest(), item.approval_id))
     store._db.commit()
     with pytest.raises(PermissionError, match="signature"):
         store.claim(item.approval_id, AGENT, "deploy", {"env": "prod"})
@@ -77,7 +79,7 @@ def test_shared_or_malformed_approver_keys_are_refused(make):
 def test_interrupted_execution_can_be_settled_but_never_reused(make, outcome):
     store = make()
     item = ask(store)
-    store.approve(item.approval_id, BOB)
+    approve(store, item.approval_id, BOB)
     store.claim(item.approval_id, AGENT, "deploy", {"env": "prod"})      # the gateway stops here
     if isinstance(store, SQLiteApprovalStore):
         store.close()

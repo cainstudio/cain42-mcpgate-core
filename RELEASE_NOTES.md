@@ -1,3 +1,9 @@
+# MCPGate Core v0.5.0
+
+Breaking: every approval needs the approver's own Ed25519 signature. The old mode, in which the gateway could sign, is gone (MG-17). Fixed and tested by CAIN. Nobody outside CAIN has retested it yet.
+
+---
+
 # MCPGate Core v0.4.0
 
 Security release with two breaking changes: approval stores need `approver_keys`, and the strictest matching rule wins. See `CHANGELOG.md`. Fixed and tested by CAIN. Nobody outside CAIN has retested it yet.

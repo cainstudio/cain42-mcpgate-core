@@ -38,7 +38,7 @@ The current verified evolution milestone is
 
 ## Installation
 
-> **Security notice, 24 December 2026.** Releases `v0.1.0`, `v0.2.0-rc1` and `v0.2.0`, and version 0.3.0 from source, have known bypasses (see [CHANGELOG.md](CHANGELOG.md)). Do not use them as a security control. The fixes are in the source on `main`, version 0.4.0. They were tested by CAIN only.
+> **Security notice, 24 December 2026.** Releases `v0.1.0`, `v0.2.0-rc1` and `v0.2.0`, and version 0.3.0 from source, have known bypasses (see [CHANGELOG.md](CHANGELOG.md)). Do not use them as a security control. The fixes are in the source on `main`, version 0.5.0. Grokbot tested version 0.4.0 in December 2026; 0.5.0 was tested by CAIN only.
 
 ### Stable release
 
@@ -138,7 +138,8 @@ proxy.
 - No Docker/Kubernetes production deployment qualification.
 - No independent third-party security audit.
 - SHA-256 receipts detect tampering but are not digital signatures or
-  independent execution attestations. HMAC approval binding is not Ed25519.
+  independent execution attestations.
+  Approvals do carry the approver's own Ed25519 signature.
 
 Read [`docs/limitations.md`](docs/limitations.md) and
 [`docs/threat-model.md`](docs/threat-model.md) before deployment.

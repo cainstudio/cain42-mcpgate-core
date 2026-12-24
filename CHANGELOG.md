@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- **Breaking (MG-17).** `gateway_signs=True` is removed. There is no longer a mode in which the gateway's own key can create an approval. An approval signed that way by an older version is refused.
+
 ## 0.4.0
 
 Answers the third Grokbot audit (24 December 2026). Fixed and tested by CAIN; not yet retested by anyone else.
